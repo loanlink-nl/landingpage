@@ -5,8 +5,12 @@ import * as CookieConsent from "vanilla-cookieconsent";
  * Cookiebanner (Telecommunicatiewet art. 11.7a / AVG).
  *
  * Eén keuze: "Alleen noodzakelijk" of "Accepteren". Accepteren = de Meta-pixel
- * mag laden (cookies van advertentiepartners). Zonder toestemming laadt er niets
- * van Meta. PostHog is cookieloos en valt hier niet onder (posthog.client.ts).
+ * en Google Analytics mogen laden (cookies van Meta en Google). Zonder
+ * toestemming laadt er niets van Meta of Google. PostHog is cookieloos en valt
+ * hier niet onder (posthog.client.ts).
+ *
+ * GA-meet-ID komt uit runtimeConfig.public.gaMeasurementId: env
+ * GA_MEASUREMENT_ID bij de build. Leeg = geen Google Analytics.
  *
  * Pixel-ID komt uit runtimeConfig.public.metaPixelId: env META_PIXEL_ID bij de
  * build, of NUXT_PUBLIC_META_PIXEL_ID tijdens het draaien. Leeg = geen pixel.
@@ -17,14 +21,50 @@ import * as CookieConsent from "vanilla-cookieconsent";
  * Verandert er iets aan wat er na toestemming laadt? Verhoog dan REVISION,
  * zodat elke bezoeker opnieuw gevraagd wordt.
  */
-const REVISION = 1;
+const REVISION = 2;
 const ADS = "advertenties";
-const isMetaCookie = (name: string) => /^_fb[pc]$/.test(name);
+const isAdsCookie = (name: string) => /^(_fb[pc]|_ga(_.*)?)$/.test(name);
 
 export default defineNuxtPlugin(() => {
-	const { metaPixelId } = useRuntimeConfig().public as { metaPixelId?: string };
+	const { metaPixelId, gaMeasurementId } = useRuntimeConfig().public as {
+		metaPixelId?: string;
+		gaMeasurementId?: string;
+	};
 	const router = useRouter();
 	let pixelLoaded = false;
+	let gaLoaded = false;
+
+	function loadGa() {
+		if (gaLoaded || !gaMeasurementId) return;
+		gaLoaded = true;
+		// Officiële gtag-code, alleen na toestemming geladen. Geen advertentie-
+		// signalen en geen koppeling met Google-advertenties; cookies 13 maanden.
+		const w = window as unknown as { dataLayer: unknown[]; gtag?: (...args: unknown[]) => void };
+		w.dataLayer = w.dataLayer || [];
+		const gtag = function (..._args: unknown[]) {
+			// gtag verwacht het arguments-object, niet een array.
+			// eslint-disable-next-line prefer-rest-params
+			w.dataLayer.push(arguments);
+		};
+		w.gtag = gtag;
+		gtag("consent", "default", {
+			analytics_storage: "granted",
+			ad_storage: "denied",
+			ad_user_data: "denied",
+			ad_personalization: "denied",
+		});
+		gtag("js", new Date());
+		gtag("config", gaMeasurementId, {
+			allow_google_signals: false,
+			allow_ad_personalization_signals: false,
+			cookie_expires: 60 * 60 * 24 * 395,
+		});
+		const script = document.createElement("script");
+		script.async = true;
+		script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`;
+		document.head.appendChild(script);
+		// GA4 telt navigaties binnen de site zelf (enhanced measurement, history).
+	}
 
 	function loadPixel() {
 		if (pixelLoaded || !metaPixelId) return;
@@ -69,13 +109,13 @@ export default defineNuxtPlugin(() => {
 		});
 	}
 
-	// Wist cookies van Meta (op host én hoofddomein) en de pixel uit deze sessie.
+	// Wist cookies van Meta en Google (op host én hoofddomein).
 	function clearAds() {
 		const host = window.location.hostname;
 		const parent = host.split(".").slice(-2).join(".");
 		for (const cookie of document.cookie.split(";")) {
 			const name = cookie.split("=")[0]?.trim();
-			if (name && isMetaCookie(name)) {
+			if (name && isAdsCookie(name)) {
 				for (const domain of ["", `; domain=.${host}`, `; domain=.${parent}`]) {
 					document.cookie = `${name}=; Max-Age=0; path=/${domain}`;
 				}
@@ -86,10 +126,11 @@ export default defineNuxtPlugin(() => {
 	function sync({ changed }: { changed: boolean }) {
 		if (CookieConsent.acceptedCategory(ADS)) {
 			loadPixel();
+			loadGa();
 		} else {
 			clearAds();
-			// Pixel draaide al in deze pagina: herladen zodat hij echt weg is.
-			if (changed && pixelLoaded) window.location.reload();
+			// Pixel of GA draaide al in deze pagina: herladen zodat ze echt weg zijn.
+			if (changed && (pixelLoaded || gaLoaded)) window.location.reload();
 		}
 	}
 
@@ -108,7 +149,7 @@ export default defineNuxtPlugin(() => {
 		categories: {
 			necessary: { enabled: true, readOnly: true },
 			[ADS]: {
-				autoClear: { cookies: [{ name: /^_fb[pc]$/ }] },
+				autoClear: { cookies: [{ name: /^_fb[pc]$/ }, { name: /^_ga(_.*)?$/ }] },
 			},
 		},
 		language: {
@@ -116,9 +157,9 @@ export default defineNuxtPlugin(() => {
 			translations: {
 				nl: {
 					consentModal: {
-						title: "Helpt u ons ontdekken welke campagnes werken?",
+						title: "Helpt u ons de website en onze campagnes te verbeteren?",
 						description:
-							'Met uw toestemming gebruiken we hiervoor cookies van advertentiepartners. <a href="/privacy#cookies">Privacyverklaring</a>',
+							'Met uw toestemming gebruiken we hiervoor cookies van Google Analytics en Meta. <a href="/privacy#cookies">Privacyverklaring</a>',
 						acceptAllBtn: "Accepteren",
 						acceptNecessaryBtn: "Alleen noodzakelijk",
 					},

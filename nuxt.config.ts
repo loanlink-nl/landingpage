@@ -31,7 +31,7 @@ export default defineNuxtConfig({
 	css: ["~/assets/main.css"],
 	site: {
 		url: baseUrl,
-		name: "LoanLink Adviesintake",
+		name: "LoanLink",
 	},
 	runtimeConfig: {
 		public: {
@@ -40,6 +40,9 @@ export default defineNuxtConfig({
 			// Meta-pixel; laadt pas na toestemming (app/plugins/cookieconsent.client.ts).
 			// Leeg = geen pixel. Op Railway: META_PIXEL_ID (of NUXT_PUBLIC_META_PIXEL_ID).
 			metaPixelId: process.env.META_PIXEL_ID ?? "",
+			// Google Analytics 4 (meet-ID G-…); laadt ook pas na toestemming.
+			// Leeg = geen GA. Op Railway: GA_MEASUREMENT_ID (of NUXT_PUBLIC_GA_MEASUREMENT_ID).
+			gaMeasurementId: process.env.GA_MEASUREMENT_ID ?? "",
 			// Railway zet deze bij elke build; de live-controle wacht tot deze gelijk is aan de gemergde commit.
 			commitSha:
 				process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.COMMIT_SHA ?? "",

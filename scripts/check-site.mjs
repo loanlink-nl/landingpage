@@ -35,9 +35,9 @@ const COMPANY = {
 	email: "info@loanlink.nl",
 };
 // Afgesproken bannertekst (Gustaaf, 12-10-2026).
-const BANNER_TITLE = "Helpt u ons ontdekken welke campagnes werken?";
+const BANNER_TITLE = "Helpt u ons de website en onze campagnes te verbeteren?";
 const BANNER_TEXT =
-	"Met uw toestemming gebruiken we hiervoor cookies van advertentiepartners.";
+	"Met uw toestemming gebruiken we hiervoor cookies van Google Analytics en Meta.";
 const FOOTER_MUST = [...Object.values(COMPANY), "geen hypotheekadvies"];
 // Wft/reclame: claims die LoanLink niet mag doen.
 const FORBIDDEN = [
