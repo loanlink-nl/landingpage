@@ -47,13 +47,6 @@ function laadScript(src: string): Promise<void> {
 // De rekenregels één keer laden; de paginascripts bij elke keer dat de homepage
 // getoond wordt, omdat de inhoud dan opnieuw in de pagina staat.
 onMounted(async () => {
-	const w = window as unknown as { WoonStartRules?: unknown };
-	if (!w.WoonStartRules) await laadScript("/woonstart-rules.js");
-	document
-		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
-		.forEach((el) => el.remove());
-	await laadScript("/site.js");
-
 	// "Cookie-instellingen" in de footer opent de bestaande cookiebanner opnieuw,
 	// net als in TheFooter.vue (ook na navigatie binnen de site).
 	document.querySelectorAll("[data-cookie-settings]").forEach((knop) =>
@@ -62,5 +55,18 @@ onMounted(async () => {
 			CookieConsent.show(true);
 		}),
 	);
+
+	// Lukt het laden van de rekenregels niet, dan werkt de rest van de pagina
+	// gewoon; het rekenvoorbeeld toont dan zijn eigen melding.
+	const w = window as unknown as { WoonStartRules?: unknown };
+	if (!w.WoonStartRules) {
+		await laadScript("/woonstart-rules.js").catch((fout) =>
+			console.error(fout),
+		);
+	}
+	document
+		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
+		.forEach((el) => el.remove());
+	await laadScript("/site.js");
 });
 </script>
