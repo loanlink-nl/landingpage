@@ -247,7 +247,9 @@ for (const vp of [
 {
 	const isMeta = (u) => /(^|\.)(facebook\.(com|net))$/.test(new URL(u).host);
 	const isGa = (u) =>
-		/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(new URL(u).host);
+		/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(
+			new URL(u).host
+		);
 	const gaCookies = async (ctx) =>
 		(await ctx.cookies())
 			.filter((c) => /^_ga(_.*)?$/.test(c.name))
@@ -339,7 +341,10 @@ for (const vp of [
 			);
 		}
 		ok(hits.length === 0, "niets van Meta geladen vóór een keuze");
-		ok(gaHits.length === 0, "niets van Google Analytics geladen vóór een keuze");
+		ok(
+			gaHits.length === 0,
+			"niets van Google Analytics geladen vóór een keuze"
+		);
 		if (visible) await reject.click();
 		await page.goto(base + "/privacy", { waitUntil: "networkidle" });
 		ok(hits.length === 0, "na weigeren: niets van Meta geladen");
@@ -360,51 +365,59 @@ for (const vp of [
 		await ctx.close();
 	}
 
-	// b. Accepteren en daarna intrekken via de footer
-	if (expectPixel) {
+	// b. Accepteren en daarna intrekken via de footer. Meta alleen met
+	//    EXPECT_PIXEL=1; GA zodra de site een meet-ID heeft (leeg = bewust uit).
+	{
 		const { ctx, hits, gaHits } = await newCtx();
 		const page = await ctx.newPage();
 		await page.goto(base + "/", { waitUntil: "networkidle" });
-		await page.click('#cc-main [data-role="all"]');
-		await page.waitForTimeout(1500);
-		ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
-		// GA alleen verwachten als de site een meet-ID heeft (leeg = bewust uit).
 		const gaId = await page.evaluate(
 			() => window.__NUXT__?.config?.public?.gaMeasurementId ?? ""
 		);
-		if (gaId) {
-			ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
+		if (!expectPixel && !gaId) {
+			await ctx.close();
+		} else {
+			await page.click('#cc-main [data-role="all"]');
+			await page.waitForTimeout(1500);
+			if (expectPixel) ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
+			if (gaId) {
+				ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
+				ok(
+					(await gaCookies(ctx)).length > 0,
+					"na accepteren: cookie van Google Analytics gezet"
+				);
+			}
+			if (expectPixel)
+				ok(
+					(await metaCookies(ctx)).length > 0,
+					"na accepteren: cookie van Meta gezet"
+				);
+			await page.click('footer button:has-text("Cookie-instellingen")');
+			await page.waitForSelector(banner, { state: "visible" });
+			await Promise.all([
+				page.waitForNavigation(),
+				page.click('#cc-main [data-role="necessary"]'),
+			]);
+			await page.waitForLoadState("networkidle");
+			const before = hits.length;
+			const gaBefore = gaHits.length;
+			if (gaId)
+				ok(
+					(await gaCookies(ctx)).length === 0,
+					"na intrekken: cookies van Google Analytics verwijderd"
+				);
+			await page.goto(base + "/contact", { waitUntil: "networkidle" });
 			ok(
-				(await gaCookies(ctx)).length > 0,
-				"na accepteren: cookie van Google Analytics gezet"
+				(await metaCookies(ctx)).length === 0,
+				"na intrekken: cookie van Meta verwijderd"
 			);
+			ok(hits.length === before, "na intrekken: pixel laadt niet meer");
+			ok(
+				gaHits.length === gaBefore,
+				"na intrekken: Google Analytics laadt niet meer"
+			);
+			await ctx.close();
 		}
-		ok(
-			(await metaCookies(ctx)).length > 0,
-			"na accepteren: cookie van Meta gezet"
-		);
-		await page.click('footer button:has-text("Cookie-instellingen")');
-		await page.waitForSelector(banner, { state: "visible" });
-		await Promise.all([
-			page.waitForNavigation(),
-			page.click('#cc-main [data-role="necessary"]'),
-		]);
-		await page.waitForLoadState("networkidle");
-		const before = hits.length;
-		const gaBefore = gaHits.length;
-		if (gaId)
-			ok(
-				(await gaCookies(ctx)).length === 0,
-				"na intrekken: cookies van Google Analytics verwijderd"
-			);
-		await page.goto(base + "/contact", { waitUntil: "networkidle" });
-		ok(
-			(await metaCookies(ctx)).length === 0,
-			"na intrekken: cookie van Meta verwijderd"
-		);
-		ok(hits.length === before, "na intrekken: pixel laadt niet meer");
-		ok(gaHits.length === gaBefore, "na intrekken: Google Analytics laadt niet meer");
-		await ctx.close();
 	}
 }
 
