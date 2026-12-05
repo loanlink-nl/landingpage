@@ -246,6 +246,8 @@ for (const vp of [
 //    weigeren even makkelijk als accepteren, keuze te wijzigen via de footer.
 {
 	const isMeta = (u) => /(^|\.)(facebook\.(com|net))$/.test(new URL(u).host);
+	const isGa = (u) =>
+		/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(new URL(u).host);
 	const metaCookies = async (ctx) =>
 		(await ctx.cookies())
 			.filter((c) => /^_fb[pc]$/.test(c.name))
@@ -271,13 +273,23 @@ for (const vp of [
 				url.origin === origin.origin && url.pathname.startsWith("/data/"),
 			(route) => route.fulfill({ status: 200, body: "{}" })
 		);
-		return { ctx, hits };
+		// Google Analytics idem: de controle beantwoordt Google zelf.
+		const gaHits = [];
+		await ctx.route(isGa, (route) => {
+			gaHits.push(route.request().url());
+			return route.fulfill({
+				status: 200,
+				contentType: "application/javascript",
+				body: "",
+			});
+		});
+		return { ctx, hits, gaHits };
 	};
 	const banner = "#cc-main .cm";
 
 	// a. Weigeren
 	{
-		const { ctx, hits } = await newCtx();
+		const { ctx, hits, gaHits } = await newCtx();
 		const page = await ctx.newPage();
 		await page.goto(base + "/", { waitUntil: "networkidle" });
 		const visible = await page
@@ -322,9 +334,11 @@ for (const vp of [
 			);
 		}
 		ok(hits.length === 0, "niets van Meta geladen vóór een keuze");
+		ok(gaHits.length === 0, "niets van Google Analytics geladen vóór een keuze");
 		if (visible) await reject.click();
 		await page.goto(base + "/privacy", { waitUntil: "networkidle" });
 		ok(hits.length === 0, "na weigeren: niets van Meta geladen");
+		ok(gaHits.length === 0, "na weigeren: niets van Google Analytics geladen");
 		ok(!(await page.isVisible(banner)), "na weigeren: banner blijft weg");
 		ok(
 			(await metaCookies(ctx)).length === 0,
@@ -343,12 +357,13 @@ for (const vp of [
 
 	// b. Accepteren en daarna intrekken via de footer
 	if (expectPixel) {
-		const { ctx, hits } = await newCtx();
+		const { ctx, hits, gaHits } = await newCtx();
 		const page = await ctx.newPage();
 		await page.goto(base + "/", { waitUntil: "networkidle" });
 		await page.click('#cc-main [data-role="all"]');
 		await page.waitForTimeout(1500);
 		ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
+		ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
 		ok(
 			(await metaCookies(ctx)).length > 0,
 			"na accepteren: cookie van Meta gezet"
@@ -361,12 +376,14 @@ for (const vp of [
 		]);
 		await page.waitForLoadState("networkidle");
 		const before = hits.length;
+		const gaBefore = gaHits.length;
 		await page.goto(base + "/contact", { waitUntil: "networkidle" });
 		ok(
 			(await metaCookies(ctx)).length === 0,
 			"na intrekken: cookie van Meta verwijderd"
 		);
 		ok(hits.length === before, "na intrekken: pixel laadt niet meer");
+		ok(gaHits.length === gaBefore, "na intrekken: Google Analytics laadt niet meer");
 		await ctx.close();
 	}
 }
