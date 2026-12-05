@@ -53,5 +53,14 @@ onMounted(async () => {
 		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
 		.forEach((el) => el.remove());
 	await laadScript("/site.js");
+
+	// "Cookie-instellingen" in de footer opent de bestaande cookiebanner opnieuw,
+	// net als in TheFooter.vue (ook na navigatie binnen de site).
+	document.querySelectorAll("[data-cookie-settings]").forEach((knop) =>
+		knop.addEventListener("click", async () => {
+			const CookieConsent = await import("vanilla-cookieconsent");
+			CookieConsent.show(true);
+		}),
+	);
 });
 </script>
