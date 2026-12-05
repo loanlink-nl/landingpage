@@ -44,14 +44,16 @@ function laadScript(src: string): Promise<void> {
 	});
 }
 
-// Elke keer dat de homepage gemount wordt, een nieuw volgnummer: een oudere mount
-// die nog op de rekenregels wachtte, laadt de paginascripts dan niet meer.
-let mountNr = 0;
+// Is deze homepage al weer verlaten terwijl de rekenregels nog laadden, dan laadt
+// deze (oude) instantie de paginascripts niet meer; de nieuwe doet dat zelf.
+let actief = true;
+onBeforeUnmount(() => {
+	actief = false;
+});
 
 // De rekenregels één keer laden; de paginascripts bij elke keer dat de homepage
 // getoond wordt, omdat de inhoud dan opnieuw in de pagina staat.
 onMounted(async () => {
-	const dezeMount = ++mountNr;
 	// "Cookie-instellingen" in de footer opent de bestaande cookiebanner opnieuw,
 	// net als in TheFooter.vue (ook na navigatie binnen de site).
 	document.querySelectorAll("[data-cookie-settings]").forEach((knop) =>
@@ -69,7 +71,7 @@ onMounted(async () => {
 			console.error(fout),
 		);
 	}
-	if (dezeMount !== mountNr) return;
+	if (!actief) return;
 	document
 		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
 		.forEach((el) => el.remove());
