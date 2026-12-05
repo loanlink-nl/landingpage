@@ -14,8 +14,8 @@ Praat met hen in gewone, korte Nederlandse zinnen; geen paden, commando's of log
 2. **Bedrijfsgegevens** staan op één plek: `app/utils/company.ts`. Footer, /contact en /privacy lezen daaruit.
    Schrijfwijze moet gelijk blijven aan KvK-uittreksel en Meta Business Portfolio. Alleen Gustaaf besluit over wijzigingen.
 3. **Geen tracking zonder toestemming.** Zonder "Accepteren" in de cookiebanner: geen cookies of browseropslag voor statistiek of marketing, en de site werkt precies hetzelfde (geen cookiewall).
-   De Meta-pixel laadt alleen na toestemming, via `app/plugins/cookieconsent.client.ts` (pixel-ID uit env `META_PIXEL_ID`).
-   Iets nieuws toevoegen (andere pixel, Google Analytics, Hotjar, ingesloten video/kaarten/agenda's/formulieren van derden, externe scripts of lettertypen) is een besluit voor Gustaaf; daarna banner, `REVISION` in de bannercode en privacyverklaring mee aanpassen.
+   De Meta-pixel laadt alleen na toestemming, via `app/plugins/cookieconsent.client.ts` samen met Google Analytics (ID's als standaard in `nuxt.config.ts`, env `META_PIXEL_ID`/`GA_MEASUREMENT_ID` gaat voor).
+   Iets nieuws toevoegen (andere pixel of analysedienst, Hotjar, ingesloten video/kaarten/agenda's/formulieren van derden, externe scripts of lettertypen) is een besluit voor Gustaaf; daarna banner, `REVISION` in de bannercode en privacyverklaring mee aanpassen.
    Cloudflare Web Analytics (cookieloos) staat bewust aan en wordt door Cloudflare live toegevoegd; de live-controle staat
    `static.cloudflareinsights.com` toe via `EXTRA_HOSTS` (besluit Gustaaf 15-10-2026).
    PostHog loopt cookieloos via `app/plugins/posthog.client.ts` en de proxy `server/routes/data/`; die niet terugzetten naar `nuxt-posthog`.

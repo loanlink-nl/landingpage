@@ -1,87 +1,80 @@
 <template>
-	<div>
-		<TheNavbar />
-
-		<div class="mx-auto max-w-5xl px-4 py-8 flex flex-col gap-16">
-			<HeaderSection :headline :subheadline class="pt-8" />
-
-			<section id="transcription-demo" class="flex flex-col gap-4">
-				<span class="block text-center text-muted">
-					of kijk hier hoe het werkt:
-				</span>
-
-				<TranscriptionPlayer />
-
-				<p class="text-center text-xs text-muted">
-					Voorbeeldgesprek. Genoemde bedragen en rentes zijn indicatief en geen
-					financieel advies.
-				</p>
-			</section>
-
-			<USPSection />
-
-			<AboutSection />
-
-			<PricingSection />
-
-			<CTASection />
-
-			<TheFooter />
-		</div>
-	</div>
+	<!-- Inhoud, opmaak en werking komen uit het ontwerp "LoanLink nieuwe richting" (5-12-2026):
+	     app/assets/site/body.html, public/site.css, public/site.js en public/assets/.
+	     Bedrijfsgegevens worden hieronder ingevuld vanuit app/utils/company.ts. -->
+	<!-- eslint-disable-next-line vue/no-v-html -- vaste eigen inhoud uit de repo, geen invoer van bezoekers -->
+	<div class="nieuwe-site" v-html="html" />
 </template>
 
 <script setup lang="ts">
 import { onMounted } from "vue";
-import TranscriptionPlayer from "../components/TranscriptionPlayer.vue";
+import bodyHtml from "~/assets/site/body.html?raw";
+import { company } from "~/utils/company";
+
+const html = Object.entries(company).reduce(
+	(out, [key, value]) => out.replaceAll(`%%${key}%%`, String(value)),
+	bodyHtml,
+);
+
+useHead({
+	title: "LoanLink — van klantvraag tot gevolgde aanvraag",
+	titleTemplate: "%s",
+	htmlAttrs: { lang: "nl" },
+	link: [{ rel: "stylesheet", href: "/site.css" }],
+});
+
+useSeoMeta({
+	description:
+		"LoanLink verbindt brongegevens, documenten, advies, klantcommunicatie en HDN-aanvragen. Woonstart helpt consumenten hun adviesgesprek voorbereiden.",
+});
 
 defineOgImageComponent("Main", {
 	logo: "/loanlink-white.svg",
-	title: "Adviesintake",
+	title: "Van klantvraag tot gevolgde aanvraag",
 });
 
-const headline = "Minder typen, beter adviseren";
-const subheadline =
-	"Snel en nauwkeurig al je adviesgesprekken vastleggen met adviesintake van LoanLink";
-
-// Handle smooth scrolling for anchor links
-onMounted(() => {
-	document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-		anchor.addEventListener(
-			"click",
-			function (this: HTMLAnchorElement, e: Event) {
-				e.preventDefault();
-
-				const targetId = this.getAttribute("href");
-				if (!targetId) return;
-
-				const targetElement = document.querySelector(targetId) as HTMLElement;
-				if (!targetElement) return;
-
-				// Custom smooth scroll with faster animation
-				const start = window.pageYOffset;
-				const target = targetElement.offsetTop - 80; // Offset for navbar height
-				const distance = target - start;
-				const duration = 150; // Ultra-fast duration (150ms)
-				let startTime: number | null = null;
-
-				function animation(currentTime: number) {
-					if (startTime === null) startTime = currentTime;
-					const timeElapsed = currentTime - startTime;
-					const progress = Math.min(timeElapsed / duration, 1);
-					const ease = (t: number) =>
-						t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // Ease in-out quadratic
-
-					window.scrollTo(0, start + distance * ease(progress));
-
-					if (timeElapsed < duration) {
-						requestAnimationFrame(animation);
-					}
-				}
-
-				requestAnimationFrame(animation);
-			}
-		);
+function laadScript(src: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const script = document.createElement("script");
+		script.src = src;
+		script.dataset.site = "loanlink";
+		script.onload = () => resolve();
+		script.onerror = () => reject(new Error(`${src} niet geladen`));
+		document.body.appendChild(script);
 	});
+}
+
+// Is deze homepage al weer verlaten terwijl de rekenregels nog laadden, dan laadt
+// deze (oude) instantie de paginascripts niet meer; de nieuwe doet dat zelf.
+let actief = true;
+onBeforeUnmount(() => {
+	actief = false;
+});
+
+// De rekenregels één keer laden; de paginascripts bij elke keer dat de homepage
+// getoond wordt, omdat de inhoud dan opnieuw in de pagina staat.
+onMounted(async () => {
+	// "Cookie-instellingen" in de footer opent de bestaande cookiebanner opnieuw,
+	// net als in TheFooter.vue (ook na navigatie binnen de site).
+	document.querySelectorAll("[data-cookie-settings]").forEach((knop) =>
+		knop.addEventListener("click", async () => {
+			const CookieConsent = await import("vanilla-cookieconsent");
+			CookieConsent.show(true);
+		}),
+	);
+
+	// Lukt het laden van de rekenregels niet, dan werkt de rest van de pagina
+	// gewoon; het rekenvoorbeeld toont dan zijn eigen melding.
+	const w = window as unknown as { WoonStartRules?: unknown };
+	if (!w.WoonStartRules) {
+		await laadScript("/woonstart-rules.js").catch((fout) =>
+			console.error(fout),
+		);
+	}
+	if (!actief) return;
+	document
+		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
+		.forEach((el) => el.remove());
+	await laadScript("/site.js");
 });
 </script>

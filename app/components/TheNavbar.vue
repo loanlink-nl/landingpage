@@ -7,10 +7,10 @@
 				</ULink>
 				<div class="hidden md:flex gap-6 self-center">
 					<a
-						:href="`${anchorBase}#features`"
+						:href="`${anchorBase}#platform`"
 						class="text-muted hover:text-primary-500"
 					>
-						Features
+						Voor je praktijk
 					</a>
 					<a
 						:href="`${anchorBase}#over-ons`"
@@ -19,10 +19,10 @@
 						Over ons
 					</a>
 					<a
-						:href="`${anchorBase}#prijzen`"
+						:href="`${anchorBase}#voorbeelden`"
 						class="text-muted hover:text-primary-500"
 					>
-						Prijzen
+						Zo werkt LoanLink
 					</a>
 				</div>
 			</div>
@@ -58,9 +58,9 @@ const route = useRoute();
 const anchorBase = computed(() => (route.path === "/" ? "" : "/"));
 // Mobiel menu (de tekstlinks hierboven zijn alleen vanaf md zichtbaar).
 const menuItems = [
-	{ label: "Features", to: "/#features" },
+	{ label: "Voor je praktijk", to: "/#platform" },
+	{ label: "Zo werkt LoanLink", to: "/#voorbeelden" },
 	{ label: "Over ons", to: "/#over-ons" },
-	{ label: "Prijzen", to: "/#prijzen" },
 	{ label: "Contact", to: "/contact" },
 ];
 </script>

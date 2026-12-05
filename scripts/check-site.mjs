@@ -35,9 +35,9 @@ const COMPANY = {
 	email: "info@loanlink.nl",
 };
 // Afgesproken bannertekst (Gustaaf, 12-10-2026).
-const BANNER_TITLE = "Helpt u ons ontdekken welke campagnes werken?";
+const BANNER_TITLE = "Helpt u ons de website en onze campagnes te verbeteren?";
 const BANNER_TEXT =
-	"Met uw toestemming gebruiken we hiervoor cookies van advertentiepartners.";
+	"Met uw toestemming gebruiken we hiervoor cookies van Google Analytics en Meta.";
 const FOOTER_MUST = [...Object.values(COMPANY), "geen hypotheekadvies"];
 // Wft/reclame: claims die LoanLink niet mag doen.
 const FORBIDDEN = [
@@ -246,6 +246,14 @@ for (const vp of [
 //    weigeren even makkelijk als accepteren, keuze te wijzigen via de footer.
 {
 	const isMeta = (u) => /(^|\.)(facebook\.(com|net))$/.test(new URL(u).host);
+	const isGa = (u) =>
+		/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(
+			new URL(u).host
+		);
+	const gaCookies = async (ctx) =>
+		(await ctx.cookies())
+			.filter((c) => /^_ga(_.*)?$/.test(c.name))
+			.map((c) => c.name);
 	const metaCookies = async (ctx) =>
 		(await ctx.cookies())
 			.filter((c) => /^_fb[pc]$/.test(c.name))
@@ -271,13 +279,24 @@ for (const vp of [
 				url.origin === origin.origin && url.pathname.startsWith("/data/"),
 			(route) => route.fulfill({ status: 200, body: "{}" })
 		);
-		return { ctx, hits };
+		// Google Analytics idem: de controle beantwoordt Google zelf.
+		const gaHits = [];
+		// De nep-GA zet _ga-cookies zoals de echte, zodat het opruimen getoetst wordt.
+		await ctx.route(isGa, (route) => {
+			gaHits.push(route.request().url());
+			return route.fulfill({
+				status: 200,
+				contentType: "application/javascript",
+				body: "document.cookie='_ga=GA1.1.controle; path=/; max-age=34128000';document.cookie='_ga_CONTROLE=GS1.1.controle; path=/; max-age=34128000';",
+			});
+		});
+		return { ctx, hits, gaHits };
 	};
 	const banner = "#cc-main .cm";
 
 	// a. Weigeren
 	{
-		const { ctx, hits } = await newCtx();
+		const { ctx, hits, gaHits } = await newCtx();
 		const page = await ctx.newPage();
 		await page.goto(base + "/", { waitUntil: "networkidle" });
 		const visible = await page
@@ -322,9 +341,14 @@ for (const vp of [
 			);
 		}
 		ok(hits.length === 0, "niets van Meta geladen vóór een keuze");
+		ok(
+			gaHits.length === 0,
+			"niets van Google Analytics geladen vóór een keuze"
+		);
 		if (visible) await reject.click();
 		await page.goto(base + "/privacy", { waitUntil: "networkidle" });
 		ok(hits.length === 0, "na weigeren: niets van Meta geladen");
+		ok(gaHits.length === 0, "na weigeren: niets van Google Analytics geladen");
 		ok(!(await page.isVisible(banner)), "na weigeren: banner blijft weg");
 		ok(
 			(await metaCookies(ctx)).length === 0,
@@ -341,33 +365,59 @@ for (const vp of [
 		await ctx.close();
 	}
 
-	// b. Accepteren en daarna intrekken via de footer
-	if (expectPixel) {
-		const { ctx, hits } = await newCtx();
+	// b. Accepteren en daarna intrekken via de footer. Meta alleen met
+	//    EXPECT_PIXEL=1; GA zodra de site een meet-ID heeft (leeg = bewust uit).
+	{
+		const { ctx, hits, gaHits } = await newCtx();
 		const page = await ctx.newPage();
 		await page.goto(base + "/", { waitUntil: "networkidle" });
-		await page.click('#cc-main [data-role="all"]');
-		await page.waitForTimeout(1500);
-		ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
-		ok(
-			(await metaCookies(ctx)).length > 0,
-			"na accepteren: cookie van Meta gezet"
+		const gaId = await page.evaluate(
+			() => window.__NUXT__?.config?.public?.gaMeasurementId ?? ""
 		);
-		await page.click('footer button:has-text("Cookie-instellingen")');
-		await page.waitForSelector(banner, { state: "visible" });
-		await Promise.all([
-			page.waitForNavigation(),
-			page.click('#cc-main [data-role="necessary"]'),
-		]);
-		await page.waitForLoadState("networkidle");
-		const before = hits.length;
-		await page.goto(base + "/contact", { waitUntil: "networkidle" });
-		ok(
-			(await metaCookies(ctx)).length === 0,
-			"na intrekken: cookie van Meta verwijderd"
-		);
-		ok(hits.length === before, "na intrekken: pixel laadt niet meer");
-		await ctx.close();
+		if (!expectPixel && !gaId) {
+			await ctx.close();
+		} else {
+			await page.click('#cc-main [data-role="all"]');
+			await page.waitForTimeout(1500);
+			if (expectPixel) ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
+			if (gaId) {
+				ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
+				ok(
+					(await gaCookies(ctx)).length > 0,
+					"na accepteren: cookie van Google Analytics gezet"
+				);
+			}
+			if (expectPixel)
+				ok(
+					(await metaCookies(ctx)).length > 0,
+					"na accepteren: cookie van Meta gezet"
+				);
+			await page.click('footer button:has-text("Cookie-instellingen")');
+			await page.waitForSelector(banner, { state: "visible" });
+			await Promise.all([
+				page.waitForNavigation(),
+				page.click('#cc-main [data-role="necessary"]'),
+			]);
+			await page.waitForLoadState("networkidle");
+			const before = hits.length;
+			const gaBefore = gaHits.length;
+			if (gaId)
+				ok(
+					(await gaCookies(ctx)).length === 0,
+					"na intrekken: cookies van Google Analytics verwijderd"
+				);
+			await page.goto(base + "/contact", { waitUntil: "networkidle" });
+			ok(
+				(await metaCookies(ctx)).length === 0,
+				"na intrekken: cookie van Meta verwijderd"
+			);
+			ok(hits.length === before, "na intrekken: pixel laadt niet meer");
+			ok(
+				gaHits.length === gaBefore,
+				"na intrekken: Google Analytics laadt niet meer"
+			);
+			await ctx.close();
+		}
 	}
 }
 
