@@ -128,6 +128,15 @@ export default defineNuxtPlugin(() => {
 			loadPixel();
 			loadGa();
 		} else {
+			// GA in deze pagina meteen stilzetten: anders kan het vertrekkende
+			// document bij het herladen nog een meting sturen.
+			if (gaLoaded && gaMeasurementId) {
+				const w = window as unknown as Record<string, unknown> & {
+					gtag?: (...args: unknown[]) => void;
+				};
+				w[`ga-disable-${gaMeasurementId}`] = true;
+				w.gtag?.("consent", "update", { analytics_storage: "denied" });
+			}
 			clearAds();
 			// Pixel of GA draaide al in deze pagina: herladen zodat ze echt weg zijn.
 			if (changed && (pixelLoaded || gaLoaded)) window.location.reload();

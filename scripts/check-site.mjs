@@ -248,6 +248,10 @@ for (const vp of [
 	const isMeta = (u) => /(^|\.)(facebook\.(com|net))$/.test(new URL(u).host);
 	const isGa = (u) =>
 		/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(new URL(u).host);
+	const gaCookies = async (ctx) =>
+		(await ctx.cookies())
+			.filter((c) => /^_ga(_.*)?$/.test(c.name))
+			.map((c) => c.name);
 	const metaCookies = async (ctx) =>
 		(await ctx.cookies())
 			.filter((c) => /^_fb[pc]$/.test(c.name))
@@ -275,12 +279,13 @@ for (const vp of [
 		);
 		// Google Analytics idem: de controle beantwoordt Google zelf.
 		const gaHits = [];
+		// De nep-GA zet _ga-cookies zoals de echte, zodat het opruimen getoetst wordt.
 		await ctx.route(isGa, (route) => {
 			gaHits.push(route.request().url());
 			return route.fulfill({
 				status: 200,
 				contentType: "application/javascript",
-				body: "",
+				body: "document.cookie='_ga=GA1.1.controle; path=/; max-age=34128000';document.cookie='_ga_CONTROLE=GS1.1.controle; path=/; max-age=34128000';",
 			});
 		});
 		return { ctx, hits, gaHits };
@@ -363,7 +368,17 @@ for (const vp of [
 		await page.click('#cc-main [data-role="all"]');
 		await page.waitForTimeout(1500);
 		ok(hits.length > 0, "na accepteren: Meta-pixel laadt");
-		ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
+		// GA alleen verwachten als de site een meet-ID heeft (leeg = bewust uit).
+		const gaId = await page.evaluate(
+			() => window.__NUXT__?.config?.public?.gaMeasurementId ?? ""
+		);
+		if (gaId) {
+			ok(gaHits.length > 0, "na accepteren: Google Analytics laadt");
+			ok(
+				(await gaCookies(ctx)).length > 0,
+				"na accepteren: cookie van Google Analytics gezet"
+			);
+		}
 		ok(
 			(await metaCookies(ctx)).length > 0,
 			"na accepteren: cookie van Meta gezet"
@@ -377,6 +392,11 @@ for (const vp of [
 		await page.waitForLoadState("networkidle");
 		const before = hits.length;
 		const gaBefore = gaHits.length;
+		if (gaId)
+			ok(
+				(await gaCookies(ctx)).length === 0,
+				"na intrekken: cookies van Google Analytics verwijderd"
+			);
 		await page.goto(base + "/contact", { waitUntil: "networkidle" });
 		ok(
 			(await metaCookies(ctx)).length === 0,
