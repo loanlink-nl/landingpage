@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Feedbackknop voor testers op de proefversie (alleen als FEEDBACK_KNOP=1 bij de build).
 // Zelfde opzet als de feedbackknop van de cockpit (mono SPEC-271), zonder inspreken.
-import { nextTick, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { FEEDBACK_MAX_TEKENS, FEEDBACK_TEKST as T } from "~/utils/feedback";
 
 type Context = { pad: string; sectie: string; venster: string; versie: string };
@@ -20,18 +20,62 @@ const fout = ref<string | null>(null);
 const verstuurd = ref<number | null>(null);
 const eersteVeld = ref<HTMLTextAreaElement | null>(null);
 const knop = ref<HTMLButtonElement | null>(null);
+const dialoog = ref<HTMLElement | null>(null);
+const sluitKnop = ref<HTMLButtonElement | null>(null);
+const FOCUSBAAR =
+	'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([tabindex="-1"]), summary, [tabindex]:not([tabindex="-1"])';
+
+/** Zolang de dialoog open is, is de rest van de site (#__nuxt) onbereikbaar. */
+watch(open, (aan) => {
+	document.getElementById("__nuxt")?.toggleAttribute("inert", aan);
+});
+/** Esc sluit ook als de focus net buiten de dialoog staat (bijv. na versturen). */
+function opToets(event: KeyboardEvent) {
+	if (open.value && event.key === "Escape") sluit();
+}
+onMounted(() => window.addEventListener("keydown", opToets));
+onBeforeUnmount(() => {
+	window.removeEventListener("keydown", opToets);
+	document.getElementById("__nuxt")?.removeAttribute("inert");
+});
+
+/** Tab en Shift+Tab blijven binnen de dialoog. */
+function houdFocusBinnen(event: KeyboardEvent) {
+	if (event.key !== "Tab" || !dialoog.value) return;
+	const focusbaar = [...dialoog.value.querySelectorAll<HTMLElement>(FOCUSBAAR)];
+	const eerste = focusbaar.at(0);
+	const laatste = focusbaar.at(-1);
+	if (!eerste || !laatste) return;
+	const binnen = dialoog.value.contains(document.activeElement);
+	if (event.shiftKey && (document.activeElement === eerste || !binnen)) {
+		event.preventDefault();
+		laatste.focus();
+	} else if (
+		!event.shiftKey &&
+		(document.activeElement === laatste || !binnen)
+	) {
+		event.preventDefault();
+		eerste.focus();
+	}
+}
 
 /** Het onderdeel (section met id) dat midden in beeld staat. */
 function zichtbareSectie(): string {
 	const midden = document.elementFromPoint(
 		window.innerWidth / 2,
-		window.innerHeight / 2,
+		window.innerHeight / 2
 	);
 	const id = midden?.closest("section[id]")?.id ?? "";
 	return /^[A-Za-z0-9_-]{1,60}$/.test(id) ? id : "";
 }
 
 async function openDialoog() {
+	// Loopt er nog een verzending, dan dezelfde melding weer tonen (niet leegmaken):
+	// het antwoord hoort bij deze melding en mag geen nieuwe overschrijven.
+	if (bezig.value) {
+		open.value = true;
+		return;
+	}
 	context.value = {
 		pad: /^\/[A-Za-z0-9/_.-]{0,199}$/.test(route.path) ? route.path : "/",
 		sectie: zichtbareSectie(),
@@ -72,6 +116,8 @@ async function verstuur() {
 			},
 		});
 		verstuurd.value = antwoord.nummer;
+		await nextTick();
+		sluitKnop.value?.focus();
 	} catch (oorzaak) {
 		const status = (oorzaak as { statusCode?: number }).statusCode;
 		fout.value =
@@ -94,91 +140,106 @@ async function verstuur() {
 		>
 			{{ T.knop }}
 		</button>
-		<div
-			v-if="open"
-			class="ll-feedback-laag"
-			data-test="feedback-laag"
-			@click.self="sluit"
-			@keydown.esc="sluit"
-		>
-			<section
-				class="ll-feedback-dialoog"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="ll-feedback-titel"
+		<Teleport to="body">
+			<div
+				v-if="open"
+				class="ll-feedback-laag"
+				data-test="feedback-laag"
+				@click.self="sluit"
+				@keydown="houdFocusBinnen"
 			>
-				<h2 id="ll-feedback-titel">{{ T.titel }}</h2>
-				<template v-if="verstuurd !== null">
-					<p data-test="feedback-bedankt">{{ T.bedankt(verstuurd) }}</p>
-					<div class="ll-feedback-knoppen">
-						<button type="button" class="ll-primair" @click="sluit">
-							{{ T.sluiten }}
-						</button>
-					</div>
-				</template>
-				<form v-else novalidate @submit.prevent="verstuur">
-					<p class="ll-klein">{{ T.uitleg }}</p>
-					<label for="ll-fb-zie">{{ T.watZieJe }}</label>
-					<textarea
-						id="ll-fb-zie"
-						ref="eersteVeld"
-						v-model="watZieJe"
-						rows="3"
-						:maxlength="FEEDBACK_MAX_TEKENS"
-						data-test="feedback-watZieJe"
-					/>
-					<label for="ll-fb-anders">{{ T.watVerwachtJe }}</label>
-					<textarea
-						id="ll-fb-anders"
-						v-model="watVerwachtJe"
-						rows="3"
-						:maxlength="FEEDBACK_MAX_TEKENS"
-						data-test="feedback-watVerwachtJe"
-					/>
-					<label for="ll-fb-naam">{{ T.naam }}</label>
-					<input
-						id="ll-fb-naam"
-						v-model="naam"
-						type="text"
-						maxlength="60"
-						autocomplete="off"
-						data-test="feedback-naam"
-					>
-					<input
-						v-model="valstrik"
-						class="ll-verborgen"
-						type="text"
-						name="website"
-						tabindex="-1"
-						autocomplete="off"
-						aria-hidden="true"
-					>
-					<p v-if="fout" role="alert" class="ll-fout" data-test="feedback-fout">
-						{{ fout }}
-					</p>
-					<details v-if="context" class="ll-klein">
-						<summary>{{ T.meegestuurd }}</summary>
-						<p>
-							Pagina {{ context.pad }}<span v-if="context.sectie">, onderdeel
-								{{ context.sectie }}</span>, venster {{ context.venster }}.
-						</p>
-					</details>
-					<div class="ll-feedback-knoppen">
-						<button type="button" class="ll-secundair" @click="sluit">
-							{{ T.annuleren }}
-						</button>
-						<button
-							type="submit"
-							class="ll-primair"
-							:disabled="bezig"
-							data-test="feedback-versturen"
+				<section
+					ref="dialoog"
+					class="ll-feedback-dialoog"
+					role="dialog"
+					aria-modal="true"
+					aria-labelledby="ll-feedback-titel"
+				>
+					<h2 id="ll-feedback-titel">{{ T.titel }}</h2>
+					<template v-if="verstuurd !== null">
+						<p data-test="feedback-bedankt">{{ T.bedankt(verstuurd) }}</p>
+						<div class="ll-feedback-knoppen">
+							<button
+								ref="sluitKnop"
+								type="button"
+								class="ll-primair"
+								@click="sluit"
+							>
+								{{ T.sluiten }}
+							</button>
+						</div>
+					</template>
+					<form v-else novalidate @submit.prevent="verstuur">
+						<p class="ll-klein">{{ T.uitleg }}</p>
+						<label for="ll-fb-zie">{{ T.watZieJe }}</label>
+						<textarea
+							id="ll-fb-zie"
+							ref="eersteVeld"
+							v-model="watZieJe"
+							rows="3"
+							:maxlength="FEEDBACK_MAX_TEKENS"
+							data-test="feedback-watZieJe"
+						/>
+						<label for="ll-fb-anders">{{ T.watVerwachtJe }}</label>
+						<textarea
+							id="ll-fb-anders"
+							v-model="watVerwachtJe"
+							rows="3"
+							:maxlength="FEEDBACK_MAX_TEKENS"
+							data-test="feedback-watVerwachtJe"
+						/>
+						<label for="ll-fb-naam">{{ T.naam }}</label>
+						<input
+							id="ll-fb-naam"
+							v-model="naam"
+							type="text"
+							maxlength="60"
+							autocomplete="off"
+							data-test="feedback-naam"
+						/>
+						<input
+							v-model="valstrik"
+							class="ll-verborgen"
+							type="text"
+							name="website"
+							tabindex="-1"
+							autocomplete="off"
+							aria-hidden="true"
+						/>
+						<p
+							v-if="fout"
+							role="alert"
+							class="ll-fout"
+							data-test="feedback-fout"
 						>
-							{{ bezig ? T.bezig : T.versturen }}
-						</button>
-					</div>
-				</form>
-			</section>
-		</div>
+							{{ fout }}
+						</p>
+						<details v-if="context" class="ll-klein">
+							<summary>{{ T.meegestuurd }}</summary>
+							<p>
+								Pagina {{ context.pad
+								}}<span v-if="context.sectie"
+									>, onderdeel {{ context.sectie }}</span
+								>, venster {{ context.venster }}.
+							</p>
+						</details>
+						<div class="ll-feedback-knoppen">
+							<button type="button" class="ll-secundair" @click="sluit">
+								{{ T.annuleren }}
+							</button>
+							<button
+								type="submit"
+								class="ll-primair"
+								:disabled="bezig"
+								data-test="feedback-versturen"
+							>
+								{{ bezig ? T.bezig : T.versturen }}
+							</button>
+						</div>
+					</form>
+				</section>
+			</div>
+		</Teleport>
 	</div>
 </template>
 

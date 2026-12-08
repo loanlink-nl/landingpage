@@ -6,7 +6,11 @@
  * Alleen actief als FEEDBACK_KNOP=1 bij de build; op loanlink.nl dus altijd 404.
  * Opzet en privacyregels als de feedbackknop van de cockpit (mono, SPEC-199/271).
  */
+import type { H3Event } from "h3";
+
 const MAX_TEKENS = 2000;
+// Een melding is hooguit een paar KB; grotere verzoeken weigeren (geheugen beschermen).
+const MAX_BODY_BYTES = 16 * 1024;
 const GITHUB_TIMEOUT_MS = 10_000;
 // Eenvoudige rem tegen volspammen via de openbare proef-URL: per serverinstantie.
 const MAX_PER_UUR = 30;
@@ -51,10 +55,7 @@ export default defineEventHandler(async (event) => {
 	const token = process.env.FEEDBACK_GITHUB_TOKEN?.trim();
 	if (!token) throw createError({ statusCode: 503 });
 
-	const body = await readBody<Record<string, unknown>>(event);
-	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		throw createError({ statusCode: 400 });
-	}
+	const body = await leesBeperkt(event);
 	// Honeypot: een verborgen veld dat mensen niet invullen.
 	if (body.website) return { nummer: 0 };
 
@@ -149,3 +150,41 @@ export default defineEventHandler(async (event) => {
 	if (typeof issue.number !== "number") throw createError({ statusCode: 502 });
 	return { nummer: issue.number };
 });
+
+/** Leest de body in stukken en stopt boven MAX_BODY_BYTES, ook zonder Content-Length. */
+async function leesBeperkt(event: H3Event): Promise<Record<string, unknown>> {
+	const teGroot = () => createError({ statusCode: 413 });
+	if (Number(getRequestHeader(event, "content-length") ?? 0) > MAX_BODY_BYTES)
+		throw teGroot();
+	const stream = getRequestWebStream(event);
+	if (!stream) throw createError({ statusCode: 400 });
+	const reader = stream.getReader();
+	const stukken: Uint8Array[] = [];
+	let grootte = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		grootte += value.byteLength;
+		if (grootte > MAX_BODY_BYTES) {
+			await reader.cancel();
+			throw teGroot();
+		}
+		stukken.push(value);
+	}
+	const bytes = new Uint8Array(grootte);
+	let plek = 0;
+	for (const stuk of stukken) {
+		bytes.set(stuk, plek);
+		plek += stuk.byteLength;
+	}
+	let body: unknown;
+	try {
+		body = JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		throw createError({ statusCode: 400 });
+	}
+	if (!body || typeof body !== "object" || Array.isArray(body)) {
+		throw createError({ statusCode: 400 });
+	}
+	return body as Record<string, unknown>;
+}

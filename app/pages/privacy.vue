@@ -101,6 +101,16 @@
 									bewaarplicht)
 								</td>
 							</tr>
+							<tr>
+								<td>
+									Feedback van testers op onze proefversie (niet op loanlink.nl):
+									de getypte tekst, een naam als u die invult, en welke pagina,
+									welk onderdeel en welke schermgrootte u bekeek
+								</td>
+								<td>De website verbeteren voordat een versie live gaat</td>
+								<td>Gerechtvaardigd belang</td>
+								<td>Tot de feedback is verwerkt, maximaal 1 jaar</td>
+							</tr>
 						</tbody>
 					</table>
 				</section>
@@ -113,7 +123,8 @@
 						EU), Cloudflare (beveiliging en snelheid van de website; verwerkt
 						daarvoor technisch uw IP-adres; met Cloudflare Web Analytics meten
 						we ook hoe snel pagina's laden en hoe vaak ze bezocht worden,
-						zonder cookies) en onze hosting- en
+						zonder cookies), GitHub (bewaart feedback van testers op de
+						proefversie als melding voor ons ontwikkelteam) en onze hosting- en
 						e-mailleveranciers. Met hen hebben we verwerkersafspraken. Verwerkt
 						een leverancier gegevens buiten de Europese Economische Ruimte, dan
 						zorgen we voor passende waarborgen, zoals de modelcontractbepalingen
@@ -233,7 +244,7 @@
 </template>
 
 <script setup lang="ts">
-const lastUpdated = "5 december 2026";
+const lastUpdated = "8 december 2026";
 
 useSeoMeta({
 	title: "Privacyverklaring",
