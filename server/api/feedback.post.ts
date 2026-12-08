@@ -1,6 +1,8 @@
 /**
  * Feedback van testers op de proefversie (Railway staging). Wordt een GitHub-issue met
- * label "feedback" in FEEDBACK_REPO (standaard loanlink-nl/landingpage).
+ * label "feedback" in de eerste repo uit FEEDBACK_REPO waar het token mag schrijven
+ * (standaard loanlink-nl/landingpage, anders loanlink-nl/mono). Niet label "review":
+ * dat pakt de bouwketen van de cockpit op.
  * Alleen actief als FEEDBACK_KNOP=1 bij de build; op loanlink.nl dus altijd 404.
  * Opzet en privacyregels als de feedbackknop van de cockpit (mono, SPEC-199/271).
  */
@@ -66,7 +68,7 @@ export default defineEventHandler(async (event) => {
 
 	if (
 		[watZieJe, watVerwachtJe, naam].some((t) =>
-			PRIVACY_PATRONEN.some((p) => p.test(t)),
+			PRIVACY_PATRONEN.some((p) => p.test(t))
 		)
 	) {
 		throw createError({ statusCode: 422, statusMessage: "privacy" });
@@ -88,47 +90,61 @@ export default defineEventHandler(async (event) => {
 		["Tijdstip", new Date(nu).toISOString()],
 	].map(([k, v]) => `- ${k}: \`${String(v).replaceAll("`", "'")}\``);
 
-	const repo = process.env.FEEDBACK_REPO?.trim() || "loanlink-nl/landingpage";
-	let antwoord: Response;
-	try {
-		antwoord = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-			method: "POST",
-			headers: {
-				Accept: "application/vnd.github+json",
-				Authorization: `Bearer ${token}`,
-				"Content-Type": "application/json",
-				"User-Agent": "loanlink-website-feedback",
-				"X-GitHub-Api-Version": "2022-11-28",
-			},
-			body: JSON.stringify({
-				title: `Website-feedback: ${pad}${sectie ? `#${sectie}` : ""}`,
-				body: [
-					"Feedback op de proefversie van loanlink.nl.",
-					"",
-					"## Context",
-					"",
-					...context,
-					"",
-					"## Wat zie je?",
-					"",
-					codeblok(watZieJe),
-					"",
-					"## Wat wil je anders?",
-					"",
-					codeblok(watVerwachtJe),
-					"",
-				].join("\n"),
-				labels: ["feedback"],
-			}),
-			signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-		});
-	} catch {
-		throw createError({ statusCode: 502 });
+	// Eerste repo waar het token issues mag maken; bij 403/404 de volgende uit de lijst.
+	const repos = (
+		process.env.FEEDBACK_REPO?.trim() ||
+		"loanlink-nl/landingpage,loanlink-nl/mono"
+	)
+		.split(",")
+		.map((r) => r.trim())
+		.filter(Boolean);
+	const issueTekst = JSON.stringify({
+		title: `Website-feedback: ${pad}${sectie ? `#${sectie}` : ""}`,
+		body: [
+			"Feedback op de proefversie van loanlink.nl.",
+			"",
+			"## Context",
+			"",
+			...context,
+			"",
+			"## Wat zie je?",
+			"",
+			codeblok(watZieJe),
+			"",
+			"## Wat wil je anders?",
+			"",
+			codeblok(watVerwachtJe),
+			"",
+		].join("\n"),
+		labels: ["feedback"],
+	});
+	let antwoord: Response | null = null;
+	for (const repo of repos) {
+		try {
+			antwoord = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+				method: "POST",
+				headers: {
+					Accept: "application/vnd.github+json",
+					Authorization: `Bearer ${token}`,
+					"Content-Type": "application/json",
+					"User-Agent": "loanlink-website-feedback",
+					"X-GitHub-Api-Version": "2022-11-28",
+				},
+				body: issueTekst,
+				signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+			});
+		} catch {
+			throw createError({ statusCode: 502 });
+		}
+		if (antwoord.ok) break;
+		console.error(
+			"[feedback] GitHub weigerde het issue",
+			repo,
+			antwoord.status
+		);
+		if (antwoord.status !== 403 && antwoord.status !== 404) break;
 	}
-	if (!antwoord.ok) {
-		console.error("[feedback] GitHub weigerde het issue", antwoord.status);
-		throw createError({ statusCode: 502 });
-	}
+	if (!antwoord?.ok) throw createError({ statusCode: 502 });
 	const issue = (await antwoord.json()) as { number?: unknown };
 	if (typeof issue.number !== "number") throw createError({ statusCode: 502 });
 	return { nummer: issue.number };
