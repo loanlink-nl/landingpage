@@ -74,6 +74,8 @@ async function openDialoog() {
 	// het antwoord hoort bij deze melding en mag geen nieuwe overschrijven.
 	if (bezig.value) {
 		open.value = true;
+		await nextTick();
+		eersteVeld.value?.focus();
 		return;
 	}
 	context.value = {
