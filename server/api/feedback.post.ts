@@ -1,0 +1,135 @@
+/**
+ * Feedback van testers op de proefversie (Railway staging). Wordt een GitHub-issue met
+ * label "feedback" in FEEDBACK_REPO (standaard loanlink-nl/landingpage).
+ * Alleen actief als FEEDBACK_KNOP=1 bij de build; op loanlink.nl dus altijd 404.
+ * Opzet en privacyregels als de feedbackknop van de cockpit (mono, SPEC-199/271).
+ */
+const MAX_TEKENS = 2000;
+const GITHUB_TIMEOUT_MS = 10_000;
+// Eenvoudige rem tegen volspammen via de openbare proef-URL: per serverinstantie.
+const MAX_PER_UUR = 30;
+const verstuurd: number[] = [];
+
+// E-mail, IBAN en BSN-vorm (zelfde lijst als mono apps/backend/src/services/reviewIssue.ts).
+const PRIVACY_PATRONEN = [
+	/[^\s@]+@[^\s@]+\.[^\s@]+/,
+	/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?(?![A-Za-z0-9])/i,
+	/(?<!\d)\d{9}(?!\d)/,
+];
+
+const PAD = /^\/[A-Za-z0-9/_.-]{0,199}$/;
+const SECTIE = /^[A-Za-z0-9_-]{0,60}$/;
+const VENSTER = /^\d{1,5}x\d{1,5}$/;
+const VERSIE = /^[0-9a-f]{0,40}$/;
+
+function tekst(waarde: unknown, verplicht: boolean, max = MAX_TEKENS): string {
+	if (waarde === undefined && !verplicht) return "";
+	if (typeof waarde !== "string") throw createError({ statusCode: 400 });
+	const schoon = waarde.trim();
+	if ((verplicht && !schoon) || schoon.length > max)
+		throw createError({ statusCode: 400 });
+	return schoon;
+}
+
+function veld(waarde: unknown, patroon: RegExp): string {
+	if (typeof waarde !== "string" || !patroon.test(waarde))
+		throw createError({ statusCode: 400 });
+	return waarde;
+}
+
+/** Omheind codeblok zonder backticks: geen @-mentions, links of markdown uit de vrije tekst. */
+function codeblok(inhoud: string): string {
+	return ["```text", inhoud.replaceAll("`", "'"), "```"].join("\n");
+}
+
+export default defineEventHandler(async (event) => {
+	if (!useRuntimeConfig(event).public.feedbackKnop) {
+		throw createError({ statusCode: 404 });
+	}
+	const token = process.env.FEEDBACK_GITHUB_TOKEN?.trim();
+	if (!token) throw createError({ statusCode: 503 });
+
+	const body = await readBody<Record<string, unknown>>(event);
+	if (!body || typeof body !== "object" || Array.isArray(body)) {
+		throw createError({ statusCode: 400 });
+	}
+	// Honeypot: een verborgen veld dat mensen niet invullen.
+	if (body.website) return { nummer: 0 };
+
+	const watZieJe = tekst(body.watZieJe, true);
+	const watVerwachtJe = tekst(body.watVerwachtJe, true);
+	const naam = tekst(body.naam, false, 60);
+	const pad = veld(body.pad, PAD);
+	const sectie = veld(body.sectie ?? "", SECTIE);
+	const venster = veld(body.venster, VENSTER);
+	const versie = veld(body.versie ?? "", VERSIE);
+
+	if (
+		[watZieJe, watVerwachtJe, naam].some((t) =>
+			PRIVACY_PATRONEN.some((p) => p.test(t)),
+		)
+	) {
+		throw createError({ statusCode: 422, statusMessage: "privacy" });
+	}
+
+	const nu = Date.now();
+	while (verstuurd.length && nu - verstuurd[0]! > 3_600_000) verstuurd.shift();
+	if (verstuurd.length >= MAX_PER_UUR) {
+		throw createError({ statusCode: 429 });
+	}
+	verstuurd.push(nu);
+
+	const context = [
+		["Pagina", pad],
+		["Onderdeel", sectie || "(bovenaan)"],
+		["Venster", venster],
+		["Versie", versie ? versie.slice(0, 7) : "onbekend"],
+		["Tester", naam || "(geen naam)"],
+		["Tijdstip", new Date(nu).toISOString()],
+	].map(([k, v]) => `- ${k}: \`${String(v).replaceAll("`", "'")}\``);
+
+	const repo = process.env.FEEDBACK_REPO?.trim() || "loanlink-nl/landingpage";
+	let antwoord: Response;
+	try {
+		antwoord = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+			method: "POST",
+			headers: {
+				Accept: "application/vnd.github+json",
+				Authorization: `Bearer ${token}`,
+				"Content-Type": "application/json",
+				"User-Agent": "loanlink-website-feedback",
+				"X-GitHub-Api-Version": "2022-11-28",
+			},
+			body: JSON.stringify({
+				title: `Website-feedback: ${pad}${sectie ? `#${sectie}` : ""}`,
+				body: [
+					"Feedback op de proefversie van loanlink.nl.",
+					"",
+					"## Context",
+					"",
+					...context,
+					"",
+					"## Wat zie je?",
+					"",
+					codeblok(watZieJe),
+					"",
+					"## Wat wil je anders?",
+					"",
+					codeblok(watVerwachtJe),
+					"",
+				].join("\n"),
+				labels: ["feedback"],
+			}),
+			signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+		});
+	} catch {
+		throw createError({ statusCode: 502 });
+	}
+	if (!antwoord.ok) {
+		console.error("[feedback] GitHub weigerde het issue", antwoord.status);
+		throw createError({ statusCode: 502 });
+	}
+	const issue = (await antwoord.json()) as { number?: unknown };
+	if (typeof issue.number !== "number") throw createError({ statusCode: 502 });
+	return { nummer: issue.number };
+});

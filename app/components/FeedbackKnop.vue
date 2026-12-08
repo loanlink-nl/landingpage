@@ -1,0 +1,284 @@
+<script setup lang="ts">
+// Feedbackknop voor testers op de proefversie (alleen als FEEDBACK_KNOP=1 bij de build).
+// Zelfde opzet als de feedbackknop van de cockpit (mono SPEC-271), zonder inspreken.
+import { nextTick, ref } from "vue";
+import { FEEDBACK_MAX_TEKENS, FEEDBACK_TEKST as T } from "~/utils/feedback";
+
+type Context = { pad: string; sectie: string; venster: string; versie: string };
+
+const route = useRoute();
+const { commitSha } = useRuntimeConfig().public;
+
+const open = ref(false);
+const context = ref<Context | null>(null);
+const watZieJe = ref("");
+const watVerwachtJe = ref("");
+const naam = ref("");
+const valstrik = ref("");
+const bezig = ref(false);
+const fout = ref<string | null>(null);
+const verstuurd = ref<number | null>(null);
+const eersteVeld = ref<HTMLTextAreaElement | null>(null);
+const knop = ref<HTMLButtonElement | null>(null);
+
+/** Het onderdeel (section met id) dat midden in beeld staat. */
+function zichtbareSectie(): string {
+	const midden = document.elementFromPoint(
+		window.innerWidth / 2,
+		window.innerHeight / 2,
+	);
+	const id = midden?.closest("section[id]")?.id ?? "";
+	return /^[A-Za-z0-9_-]{1,60}$/.test(id) ? id : "";
+}
+
+async function openDialoog() {
+	context.value = {
+		pad: /^\/[A-Za-z0-9/_.-]{0,199}$/.test(route.path) ? route.path : "/",
+		sectie: zichtbareSectie(),
+		venster: `${window.innerWidth}x${window.innerHeight}`,
+		versie: /^[0-9a-f]{1,40}$/.test(String(commitSha)) ? String(commitSha) : "",
+	};
+	watZieJe.value = "";
+	watVerwachtJe.value = "";
+	fout.value = null;
+	verstuurd.value = null;
+	open.value = true;
+	await nextTick();
+	eersteVeld.value?.focus();
+}
+
+function sluit() {
+	open.value = false;
+	void nextTick(() => knop.value?.focus());
+}
+
+async function verstuur() {
+	if (!context.value || bezig.value) return;
+	if (!watZieJe.value.trim() || !watVerwachtJe.value.trim()) {
+		fout.value = T.beideVelden;
+		return;
+	}
+	bezig.value = true;
+	fout.value = null;
+	try {
+		const antwoord = await $fetch<{ nummer: number }>("/api/feedback", {
+			method: "POST",
+			body: {
+				...context.value,
+				watZieJe: watZieJe.value.trim(),
+				watVerwachtJe: watVerwachtJe.value.trim(),
+				naam: naam.value.trim(),
+				website: valstrik.value,
+			},
+		});
+		verstuurd.value = antwoord.nummer;
+	} catch (oorzaak) {
+		const status = (oorzaak as { statusCode?: number }).statusCode;
+		fout.value =
+			status === 422 ? T.privacy : status === 429 ? T.teVaak : T.mislukt;
+	} finally {
+		bezig.value = false;
+	}
+}
+</script>
+
+<template>
+	<div class="ll-feedback">
+		<button
+			ref="knop"
+			type="button"
+			class="ll-feedback-knop"
+			aria-haspopup="dialog"
+			data-test="feedback-knop"
+			@click="openDialoog"
+		>
+			{{ T.knop }}
+		</button>
+		<div
+			v-if="open"
+			class="ll-feedback-laag"
+			data-test="feedback-laag"
+			@click.self="sluit"
+			@keydown.esc="sluit"
+		>
+			<section
+				class="ll-feedback-dialoog"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="ll-feedback-titel"
+			>
+				<h2 id="ll-feedback-titel">{{ T.titel }}</h2>
+				<template v-if="verstuurd !== null">
+					<p data-test="feedback-bedankt">{{ T.bedankt(verstuurd) }}</p>
+					<div class="ll-feedback-knoppen">
+						<button type="button" class="ll-primair" @click="sluit">
+							{{ T.sluiten }}
+						</button>
+					</div>
+				</template>
+				<form v-else novalidate @submit.prevent="verstuur">
+					<p class="ll-klein">{{ T.uitleg }}</p>
+					<label for="ll-fb-zie">{{ T.watZieJe }}</label>
+					<textarea
+						id="ll-fb-zie"
+						ref="eersteVeld"
+						v-model="watZieJe"
+						rows="3"
+						:maxlength="FEEDBACK_MAX_TEKENS"
+						data-test="feedback-watZieJe"
+					/>
+					<label for="ll-fb-anders">{{ T.watVerwachtJe }}</label>
+					<textarea
+						id="ll-fb-anders"
+						v-model="watVerwachtJe"
+						rows="3"
+						:maxlength="FEEDBACK_MAX_TEKENS"
+						data-test="feedback-watVerwachtJe"
+					/>
+					<label for="ll-fb-naam">{{ T.naam }}</label>
+					<input
+						id="ll-fb-naam"
+						v-model="naam"
+						type="text"
+						maxlength="60"
+						autocomplete="off"
+						data-test="feedback-naam"
+					>
+					<input
+						v-model="valstrik"
+						class="ll-verborgen"
+						type="text"
+						name="website"
+						tabindex="-1"
+						autocomplete="off"
+						aria-hidden="true"
+					>
+					<p v-if="fout" role="alert" class="ll-fout" data-test="feedback-fout">
+						{{ fout }}
+					</p>
+					<details v-if="context" class="ll-klein">
+						<summary>{{ T.meegestuurd }}</summary>
+						<p>
+							Pagina {{ context.pad }}<span v-if="context.sectie">, onderdeel
+								{{ context.sectie }}</span>, venster {{ context.venster }}.
+						</p>
+					</details>
+					<div class="ll-feedback-knoppen">
+						<button type="button" class="ll-secundair" @click="sluit">
+							{{ T.annuleren }}
+						</button>
+						<button
+							type="submit"
+							class="ll-primair"
+							:disabled="bezig"
+							data-test="feedback-versturen"
+						>
+							{{ bezig ? T.bezig : T.versturen }}
+						</button>
+					</div>
+				</form>
+			</section>
+		</div>
+	</div>
+</template>
+
+<style scoped>
+.ll-feedback {
+	font-family: inherit;
+	color: #241338;
+}
+.ll-feedback-knop {
+	position: fixed;
+	left: 1rem;
+	bottom: 1rem;
+	z-index: 9000;
+	padding: 0.6rem 1rem;
+	border-radius: 999px;
+	border: 0;
+	background: #7a2be0;
+	color: #fff;
+	font-weight: 700;
+	box-shadow: 0 6px 20px rgb(62 33 100 / 30%);
+	cursor: pointer;
+}
+.ll-feedback-laag {
+	position: fixed;
+	inset: 0;
+	z-index: 9001;
+	display: grid;
+	place-items: center;
+	padding: 1rem;
+	background: rgb(36 19 56 / 45%);
+}
+.ll-feedback-dialoog {
+	width: min(34rem, 100%);
+	max-height: calc(100dvh - 2rem);
+	overflow-y: auto;
+	background: #fff;
+	border-radius: 16px;
+	padding: 1.25rem;
+	box-shadow: 0 20px 50px rgb(36 19 56 / 30%);
+}
+.ll-feedback-dialoog h2 {
+	font-size: 1.2rem;
+	font-weight: 700;
+	margin: 0 0 0.5rem;
+}
+.ll-feedback-dialoog form {
+	display: grid;
+	gap: 0.4rem;
+}
+.ll-feedback-dialoog label {
+	font-weight: 700;
+	margin-top: 0.4rem;
+}
+.ll-feedback-dialoog textarea,
+.ll-feedback-dialoog input {
+	width: 100%;
+	border: 1px solid #e8e1ef;
+	border-radius: 10px;
+	padding: 0.5rem;
+	font: inherit;
+}
+.ll-klein {
+	font-size: 0.875rem;
+	color: #6d5f86;
+}
+.ll-fout {
+	color: #b42318;
+	font-weight: 700;
+	font-size: 0.875rem;
+}
+.ll-verborgen {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+}
+.ll-feedback-knoppen {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+.ll-primair,
+.ll-secundair {
+	padding: 0.55rem 1rem;
+	border-radius: 999px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.ll-primair {
+	background: #7a2be0;
+	color: #fff;
+	border: 0;
+}
+.ll-primair:disabled {
+	opacity: 0.6;
+}
+.ll-secundair {
+	background: #fff;
+	color: #3e2164;
+	border: 1px solid #e8e1ef;
+}
+</style>
