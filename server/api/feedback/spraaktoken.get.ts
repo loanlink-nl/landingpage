@@ -5,7 +5,7 @@
  */
 const TTL_SECONDEN = 60;
 // Rem tegen misbruik van de openbare proef-URL (elke sleutel kost spraakminuten): per serverinstantie.
-const MAX_PER_UUR = 60;
+const MAX_PER_UUR = 20;
 const uitgegeven: number[] = [];
 
 export default defineEventHandler(async (event) => {

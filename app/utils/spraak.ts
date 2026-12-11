@@ -42,8 +42,10 @@ export async function startSpraak(
 	signal?: AbortSignal,
 ): Promise<Spraakopname> {
 	if (signal?.aborted) throw afbreekFout();
-	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+	// Eerst de module laden: mislukt dat, dan is de microfoon nog niet open (Devin #47).
 	const { RealtimeClient } = await import("@speechmatics/real-time-client");
+	if (signal?.aborted) throw afbreekFout();
+	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 	const client = new RealtimeClient();
 	const stopMicrofoon = () => {
 		for (const spoor of stream.getTracks()) spoor.stop();

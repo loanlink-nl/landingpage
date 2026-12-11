@@ -27,6 +27,8 @@ const opname = ref<Spraakopname | null>(null);
 const startend = ref(false);
 const tussentekst = ref("");
 let startAfbreken: AbortController | null = null;
+// De afronding van de laatste opname: versturen wacht hierop, ook na een losse klik op Stop.
+let afronding: Promise<void> = Promise.resolve();
 const FOCUSBAAR =
 	'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([tabindex="-1"]), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -116,7 +118,8 @@ async function stopOpname() {
 	const lopend = opname.value;
 	opname.value = null;
 	tussentekst.value = "";
-	if (lopend) await lopend.stop();
+	if (lopend) afronding = lopend.stop().catch(() => {});
+	await afronding;
 }
 
 async function wisselOpname() {
