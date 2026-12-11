@@ -11,8 +11,7 @@ const { commitSha } = useRuntimeConfig().public;
 
 const open = ref(false);
 const context = ref<Context | null>(null);
-const watZieJe = ref("");
-const watVerwachtJe = ref("");
+const feedback = ref("");
 const naam = ref("");
 const valstrik = ref("");
 const bezig = ref(false);
@@ -84,8 +83,7 @@ async function openDialoog() {
 		venster: `${window.innerWidth}x${window.innerHeight}`,
 		versie: /^[0-9a-f]{1,40}$/.test(String(commitSha)) ? String(commitSha) : "",
 	};
-	watZieJe.value = "";
-	watVerwachtJe.value = "";
+	feedback.value = "";
 	fout.value = null;
 	verstuurd.value = null;
 	open.value = true;
@@ -100,7 +98,7 @@ function sluit() {
 
 async function verstuur() {
 	if (!context.value || bezig.value) return;
-	if (!watZieJe.value.trim() || !watVerwachtJe.value.trim()) {
+	if (!feedback.value.trim() || !naam.value.trim()) {
 		fout.value = T.beideVelden;
 		return;
 	}
@@ -111,8 +109,7 @@ async function verstuur() {
 			method: "POST",
 			body: {
 				...context.value,
-				watZieJe: watZieJe.value.trim(),
-				watVerwachtJe: watVerwachtJe.value.trim(),
+				feedback: feedback.value.trim(),
 				naam: naam.value.trim(),
 				website: valstrik.value,
 			},
@@ -173,22 +170,14 @@ async function verstuur() {
 					</template>
 					<form v-else novalidate @submit.prevent="verstuur">
 						<p class="ll-klein">{{ T.uitleg }}</p>
-						<label for="ll-fb-zie">{{ T.watZieJe }}</label>
+						<label for="ll-fb-tekst">{{ T.feedback }}</label>
 						<textarea
-							id="ll-fb-zie"
+							id="ll-fb-tekst"
 							ref="eersteVeld"
-							v-model="watZieJe"
-							rows="3"
+							v-model="feedback"
+							rows="5"
 							:maxlength="FEEDBACK_MAX_TEKENS"
-							data-test="feedback-watZieJe"
-						/>
-						<label for="ll-fb-anders">{{ T.watVerwachtJe }}</label>
-						<textarea
-							id="ll-fb-anders"
-							v-model="watVerwachtJe"
-							rows="3"
-							:maxlength="FEEDBACK_MAX_TEKENS"
-							data-test="feedback-watVerwachtJe"
+							data-test="feedback-tekst"
 						/>
 						<label for="ll-fb-naam">{{ T.naam }}</label>
 						<input
@@ -196,7 +185,8 @@ async function verstuur() {
 							v-model="naam"
 							type="text"
 							maxlength="60"
-							autocomplete="off"
+							autocomplete="name"
+							required
 							data-test="feedback-naam"
 						/>
 						<input

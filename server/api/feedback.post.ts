@@ -59,16 +59,16 @@ export default defineEventHandler(async (event) => {
 	// Honeypot: een verborgen veld dat mensen niet invullen.
 	if (body.website) return { nummer: 0 };
 
-	const watZieJe = tekst(body.watZieJe, true);
-	const watVerwachtJe = tekst(body.watVerwachtJe, true);
-	const naam = tekst(body.naam, false, 60);
+	// Eén vrij vak; de feedbackketen haalt er zelf uit wat de tester ziet en wil.
+	const feedback = tekst(body.feedback, true);
+	const naam = tekst(body.naam, true, 60);
 	const pad = veld(body.pad, PAD);
 	const sectie = veld(body.sectie ?? "", SECTIE);
 	const venster = veld(body.venster, VENSTER);
 	const versie = veld(body.versie ?? "", VERSIE);
 
 	if (
-		[watZieJe, watVerwachtJe, naam].some((t) =>
+		[feedback, naam].some((t) =>
 			PRIVACY_PATRONEN.some((p) => p.test(t))
 		)
 	) {
@@ -87,7 +87,7 @@ export default defineEventHandler(async (event) => {
 		["Onderdeel", sectie || "(bovenaan)"],
 		["Venster", venster],
 		["Versie", versie ? versie.slice(0, 7) : "onbekend"],
-		["Tester", naam || "(geen naam)"],
+		["Tester", naam],
 		["Tijdstip", new Date(nu).toISOString()],
 	].map(([k, v]) => `- ${k}: \`${String(v).replaceAll("`", "'")}\``);
 
@@ -108,13 +108,9 @@ export default defineEventHandler(async (event) => {
 			"",
 			...context,
 			"",
-			"## Wat zie je?",
+			"## Feedback",
 			"",
-			codeblok(watZieJe),
-			"",
-			"## Wat wil je anders?",
-			"",
-			codeblok(watVerwachtJe),
+			codeblok(feedback),
 			"",
 		].join("\n"),
 		labels: ["feedback"],
