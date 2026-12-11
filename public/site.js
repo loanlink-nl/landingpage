@@ -2,7 +2,7 @@
 (function(){
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let videoPlayEpoch=0;
-function mode(m,scroll=true,push=true){videoPlayEpoch++;$$('video').forEach(video=>video.pause());const consumer=m==='consumer';m=consumer?'consumer':'advisor';$('#advisor-view').hidden=consumer;$('#consumer-view').hidden=!consumer;$('#voorbeelden').hidden=consumer;$$('[data-advisor-only]').forEach(el=>el.hidden=consumer);$('#contact-adviseurs').hidden=consumer;$$('.mode').forEach(b=>{const a=b.dataset.mode===m;b.classList.toggle('active',a);b.setAttribute('aria-pressed',String(a))});$('#brand-logo').hidden=consumer;$('#brandname').hidden=!consumer;$('#footer-loanlink').hidden=consumer;$('#footer-woonstart').hidden=!consumer;$('#footer-brand').href='?view='+m;$('#footer-brand').setAttribute('aria-label',consumer?'Woonstart home':'LoanLink home');$('#brand-home').href='?view='+m;$('#brand-home').setAttribute('aria-label',consumer?'Woonstart home':'LoanLink home');$('.skip-link').href=consumer?'#consumer-view':'#advisor-view';$('#nav1').textContent=consumer?'Klantportaal':'Voor je praktijk';$('#nav1').href=consumer?'#klantportaal':'#platform';$('#nav2').textContent='Bekijk de video';$('#nav2').href=consumer?'?view=consumer#uitleg-klant':'?view=advisor#uitleg-adviseur';$('#nav3').textContent='Woonstart by LoanLink';$('#nav3').href='?view=consumer';$('#nav3').hidden=consumer;$('#nav4').textContent='Over ons';$('#nav4').href='#over-ons';$('#navcta').textContent=consumer?'Start je voorbereiding':'Open de app';$('#navcta').href=consumer?'https://woonstart.loanlink.nl/intake':'https://app.loanlink.nl/aanmelden';document.title=consumer?'Woonstart by LoanLink | Bereid je adviesgesprek voor':'LoanLink — van klantvraag tot gevolgde aanvraag';if(push){const u=new URL(location.href);u.searchParams.set('view',m);u.hash='';history.pushState(null,'',u)}if(scroll)window.scrollTo({top:0,behavior:'instant'})}
+function mode(m,scroll=true,push=true){videoPlayEpoch++;$$('video').forEach(video=>video.pause());const consumer=m==='consumer';m=consumer?'consumer':'advisor';$('#advisor-view').hidden=consumer;$('#consumer-view').hidden=!consumer;$('#voorbeelden').hidden=consumer;$$('[data-advisor-only]').forEach(el=>el.hidden=consumer);$('#contact-adviseurs').hidden=consumer;$$('.mode').forEach(b=>{const a=b.dataset.mode===m;b.classList.toggle('active',a);b.setAttribute('aria-pressed',String(a))});$('#brand-logo').hidden=consumer;$('#brandname').hidden=!consumer;$('#footer-loanlink').hidden=consumer;$('#footer-woonstart').hidden=!consumer;$('#footer-brand').href='?view='+m;$('#footer-brand').setAttribute('aria-label',consumer?'Woonstart home':'LoanLink home');$('#brand-home').href='?view='+m;$('#brand-home').setAttribute('aria-label',consumer?'Woonstart home':'LoanLink home');$('.skip-link').href=consumer?'#consumer-view':'#advisor-view';$('#nav1').textContent=consumer?'Voorbeeld':'Voor je praktijk';$('#nav1').href=consumer?'#woonstart-voorbeeld':'#platform';$('#nav2').textContent='Bekijk de video';$('#nav2').href=consumer?'?view=consumer#uitleg-klant':'?view=advisor#uitleg-adviseur';$('#nav3').textContent='Woonstart by LoanLink';$('#nav3').href='?view=consumer';$('#nav3').hidden=consumer;$('#nav4').textContent='Over ons';$('#nav4').href='#over-ons';$('#navcta').textContent=consumer?'Start je voorbereiding':'Open de app';$('#navcta').href=consumer?'https://woonstart.loanlink.nl/intake':'https://app.loanlink.nl/aanmelden';document.title=consumer?'Woonstart by LoanLink | Bereid je adviesgesprek voor':'LoanLink — van klantvraag tot gevolgde aanvraag';if(push){const u=new URL(location.href);u.searchParams.set('view',m);u.hash='';history.pushState(null,'',u)}if(scroll)window.scrollTo({top:0,behavior:'instant'})}
 $$('[data-mode]').forEach(b=>b.onclick=()=>mode(b.dataset.mode));if(window.loanlinkPopstate)window.removeEventListener('popstate',window.loanlinkPopstate);window.loanlinkPopstate=()=>{if(!$('#advisor-view'))return;mode(new URL(location.href).searchParams.get('view'),false,false)};window.addEventListener('popstate',window.loanlinkPopstate);
 const dialog=$('#detail-dialog');$('.close').onclick=()=>dialog.close();$('.dialog-done').onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
 
@@ -55,7 +55,7 @@ $$('[data-life-question]').forEach(button=>button.onclick=()=>{const key=button.
 
 // Playback starts only from an explicit click; native controls remain available.
 const heroVideoCache=new Map();
-const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v10.mp4','consumer-video':'assets/woonstart-consument-v15.mp4'};
+const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v11.mp4','consumer-video':'assets/woonstart-consument-v16.mp4'};
 const heroOriginalSources=new Map(Object.keys(heroMediaPaths).map(id=>[id,new URL(heroMediaPaths[id],location.href).href]));
 const heroMediaMaxBytes=8*1024*1024;
 function currentPlayIntent(video,epoch){return videoPlayEpoch===epoch&&!video.closest('main').hidden}
@@ -95,7 +95,7 @@ headerMenu.addEventListener('keydown', event => {
 $$('[data-mode]').forEach(button => button.addEventListener('click', () => setMobileMenu(false)));
 
 $$('[data-portal]').forEach(button=>button.addEventListener('click',()=>{
-  $$('[data-portal]').forEach(other=>{
+  button.closest('.portal-shell').querySelectorAll('[data-portal]').forEach(other=>{
     const active=other===button;
     other.setAttribute('aria-pressed',String(active));
     document.getElementById(other.getAttribute('aria-controls')).hidden=!active;
@@ -106,6 +106,12 @@ $('#portal-upload').addEventListener('click',()=>{
   $('#portal-status').textContent='Voorbeeldupload verwerkt. Er is niets verstuurd.';
   $('#portal-upload').textContent='Ontvangen';
   $('#portal-upload').disabled=true;
+});
+$('#ws-deel').addEventListener('click',()=>{
+  $('#ws-deel-copy').textContent='Gedeeld met je adviseur (voorbeeld)';
+  $('#ws-deel-status').textContent='Je adviseur ziet je voorbereiding in het gesprek. In dit voorbeeld is niets verstuurd.';
+  $('#ws-deel').textContent='Gedeeld';
+  $('#ws-deel').disabled=true;
 });
 
 })();
