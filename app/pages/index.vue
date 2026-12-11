@@ -13,7 +13,7 @@ import { company } from "~/utils/company";
 
 const html = Object.entries(company).reduce(
 	(out, [key, value]) => out.replaceAll(`%%${key}%%`, String(value)),
-	bodyHtml,
+	bodyHtml
 );
 
 useHead({
@@ -60,7 +60,7 @@ onMounted(async () => {
 		knop.addEventListener("click", async () => {
 			const CookieConsent = await import("vanilla-cookieconsent");
 			CookieConsent.show(true);
-		}),
+		})
 	);
 
 	// Lukt het laden van de rekenregels niet, dan werkt de rest van de pagina
@@ -68,13 +68,40 @@ onMounted(async () => {
 	const w = window as unknown as { WoonStartRules?: unknown };
 	if (!w.WoonStartRules) {
 		await laadScript("/woonstart-rules.js").catch((fout) =>
-			console.error(fout),
+			console.error(fout)
 		);
 	}
 	if (!actief) return;
 	document
 		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
 		.forEach((el) => el.remove());
-	await laadScript("/site.js");
+	await laadScript("/site.js").catch((fout) => {
+		console.error(fout);
+		if (actief) toonHerlaadMelding();
+	});
 });
+
+// Zonder site.js werken de knoppen van de demo niet: zeg dat en bied herladen aan.
+function toonHerlaadMelding() {
+	if (document.querySelector("[data-site-fout]")) return;
+	const melding = document.createElement("div");
+	melding.dataset.siteFout = "";
+	melding.setAttribute("role", "alert");
+	melding.style.cssText =
+		"position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:9000;" +
+		"background:#fff;color:#241338;border:1px solid #e8e1ef;border-radius:12px;" +
+		"padding:.75rem 1rem;box-shadow:0 6px 20px rgb(62 33 100 / 20%);" +
+		"display:flex;gap:.75rem;align-items:center;max-width:calc(100% - 2rem)";
+	const tekst = document.createElement("span");
+	tekst.textContent =
+		"Een deel van deze pagina is niet geladen, daardoor werken de knoppen niet.";
+	const knop = document.createElement("button");
+	knop.type = "button";
+	knop.textContent = "Opnieuw laden";
+	knop.style.cssText =
+		"background:#7a2be0;color:#fff;border:0;border-radius:999px;padding:.4rem .9rem;font-weight:700;cursor:pointer";
+	knop.addEventListener("click", () => window.location.reload());
+	melding.append(tekst, knop);
+	document.body.appendChild(melding);
+}
 </script>

@@ -151,35 +151,21 @@ export default defineEventHandler(async (event) => {
 	return { nummer: issue.number };
 });
 
-/** Leest de body in stukken en stopt boven MAX_BODY_BYTES, ook zonder Content-Length. */
+/**
+ * Alleen een body met Content-Length tot MAX_BODY_BYTES; zonder lengte (chunked) 411.
+ * De HTTP-parser levert nooit meer bytes dan de opgegeven lengte, dus het lezen blijft
+ * begrensd zonder een stream af te breken (afbreken liet op de Node-devserver een fout los).
+ */
 async function leesBeperkt(event: H3Event): Promise<Record<string, unknown>> {
-	const teGroot = () => createError({ statusCode: 413 });
-	if (Number(getRequestHeader(event, "content-length") ?? 0) > MAX_BODY_BYTES)
-		throw teGroot();
-	const stream = getRequestWebStream(event);
-	if (!stream) throw createError({ statusCode: 400 });
-	const reader = stream.getReader();
-	const stukken: Uint8Array[] = [];
-	let grootte = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		grootte += value.byteLength;
-		if (grootte > MAX_BODY_BYTES) {
-			await reader.cancel();
-			throw teGroot();
-		}
-		stukken.push(value);
+	const lengte = getRequestHeader(event, "content-length");
+	if (lengte === undefined || !/^\d+$/.test(lengte)) {
+		throw createError({ statusCode: 411 });
 	}
-	const bytes = new Uint8Array(grootte);
-	let plek = 0;
-	for (const stuk of stukken) {
-		bytes.set(stuk, plek);
-		plek += stuk.byteLength;
-	}
+	if (Number(lengte) > MAX_BODY_BYTES) throw createError({ statusCode: 413 });
+	const ruw = await readRawBody(event, "utf8");
 	let body: unknown;
 	try {
-		body = JSON.parse(new TextDecoder().decode(bytes));
+		body = JSON.parse(ruw ?? "");
 	} catch {
 		throw createError({ statusCode: 400 });
 	}
