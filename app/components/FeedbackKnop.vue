@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Feedbackknop voor testers op de proefversie (alleen als FEEDBACK_KNOP=1 bij de build).
-// Zelfde opzet als de feedbackknop van de cockpit (mono SPEC-271), zonder inspreken.
+// Zelfde opzet als de feedbackknop van de cockpit (mono SPEC-271), ook met inspreken.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { FEEDBACK_MAX_TEKENS, FEEDBACK_TEKST as T } from "~/utils/feedback";
+import { spraakMogelijk, startSpraak, type Spraakopname } from "~/utils/spraak";
 
 type Context = { pad: string; sectie: string; venster: string; versie: string };
 
@@ -21,6 +22,11 @@ const eersteVeld = ref<HTMLTextAreaElement | null>(null);
 const knop = ref<HTMLButtonElement | null>(null);
 const dialoog = ref<HTMLElement | null>(null);
 const sluitKnop = ref<HTMLButtonElement | null>(null);
+const kanInspreken = ref(false);
+const opname = ref<Spraakopname | null>(null);
+const startend = ref(false);
+const tussentekst = ref("");
+let startAfbreken: AbortController | null = null;
 const FOCUSBAAR =
 	'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([tabindex="-1"]), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -32,9 +38,13 @@ watch(open, (aan) => {
 function opToets(event: KeyboardEvent) {
 	if (open.value && event.key === "Escape") sluit();
 }
-onMounted(() => window.addEventListener("keydown", opToets));
+onMounted(() => {
+	window.addEventListener("keydown", opToets);
+	kanInspreken.value = spraakMogelijk();
+});
 onBeforeUnmount(() => {
 	window.removeEventListener("keydown", opToets);
+	void stopOpname();
 	document.getElementById("__nuxt")?.removeAttribute("inert");
 });
 
@@ -91,18 +101,80 @@ async function openDialoog() {
 	eersteVeld.value?.focus();
 }
 
+function voegToe(stuk: string) {
+	const huidig = feedback.value;
+	feedback.value = (huidig && !/\s$/.test(huidig) ? `${huidig} ${stuk}` : `${huidig}${stuk}`).slice(
+		0,
+		FEEDBACK_MAX_TEKENS
+	);
+}
+
+/** Stopt ook een opname die nog aan het opstarten is (microfoon meteen dicht). */
+async function stopOpname() {
+	startAfbreken?.abort();
+	startAfbreken = null;
+	const lopend = opname.value;
+	opname.value = null;
+	tussentekst.value = "";
+	if (lopend) await lopend.stop();
+}
+
+async function wisselOpname() {
+	if (opname.value || startend.value) {
+		await stopOpname();
+		return;
+	}
+	startend.value = true;
+	fout.value = null;
+	const afbreken = new AbortController();
+	startAfbreken = afbreken;
+	try {
+		const { sleutel } = await $fetch<{ sleutel: string }>("/api/feedback/spraaktoken", {
+			signal: afbreken.signal,
+		});
+		const nieuw = await startSpraak(
+			sleutel,
+			{
+				opTekst: voegToe,
+				opTussentekst: (t) => (tussentekst.value = t),
+				opWeggevallen: () => {
+					opname.value = null;
+					tussentekst.value = "";
+				},
+			},
+			afbreken.signal
+		);
+		if (afbreken.signal.aborted) {
+			await nieuw.stop();
+			return;
+		}
+		opname.value = nieuw;
+	} catch (oorzaak) {
+		if (afbreken.signal.aborted) return;
+		const naam = (oorzaak as { name?: string }).name;
+		fout.value = naam === "NotAllowedError" ? T.geenMicrofoon : T.inspreekFout;
+	} finally {
+		if (startAfbreken === afbreken) startAfbreken = null;
+		startend.value = false;
+	}
+}
+
 function sluit() {
+	void stopOpname();
 	open.value = false;
 	void nextTick(() => knop.value?.focus());
 }
 
 async function verstuur() {
 	if (!context.value || bezig.value) return;
+	// Meteen bezig: ook tijdens het afronden van de spraak telt een tweede klik niet.
+	bezig.value = true;
+	await stopOpname();
 	if (!feedback.value.trim() || !naam.value.trim()) {
 		fout.value = T.beideVelden;
+		bezig.value = false;
 		return;
 	}
-	bezig.value = true;
 	fout.value = null;
 	try {
 		const antwoord = await $fetch<{ nummer: number }>("/api/feedback", {
@@ -177,8 +249,29 @@ async function verstuur() {
 							v-model="feedback"
 							rows="5"
 							:maxlength="FEEDBACK_MAX_TEKENS"
+							:readonly="bezig"
 							data-test="feedback-tekst"
 						/>
+						<p
+							v-if="opname && tussentekst"
+							class="ll-klein ll-tussentekst"
+							aria-live="polite"
+						>
+							{{ tussentekst }}
+						</p>
+						<div v-if="kanInspreken">
+							<button
+								type="button"
+								class="ll-secundair"
+								:aria-pressed="opname !== null"
+								:disabled="bezig || startend"
+								data-test="feedback-inspreken"
+								@click="wisselOpname"
+							>
+								{{ opname ? T.stopInspreken : T.inspreken }}
+							</button>
+						</div>
+						<p v-if="opname" class="ll-klein" role="status">{{ T.luistert }}</p>
 						<label for="ll-fb-naam">{{ T.naam }}</label>
 						<input
 							id="ll-fb-naam"
@@ -301,6 +394,9 @@ async function verstuur() {
 	color: #b42318;
 	font-weight: 700;
 	font-size: 0.875rem;
+}
+.ll-tussentekst {
+	font-style: italic;
 }
 .ll-verborgen {
 	position: absolute;
