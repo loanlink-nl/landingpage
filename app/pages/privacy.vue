@@ -69,6 +69,20 @@
 							</tr>
 							<tr>
 								<td>
+									Alleen met uw toestemming: bezochte pagina's, klikken,
+									verwijzende website, browser- en apparaatgegevens en een
+									cookie-ID, via Google Analytics
+								</td>
+								<td>Bezoekstatistieken om de website te verbeteren</td>
+								<td>Toestemming</td>
+								<td>
+									De cookies <code>_ga</code> en <code>_ga_…</code> vervallen
+									na 13 maanden; de gegevens in Google Analytics bewaren we
+									maximaal 14 maanden
+								</td>
+							</tr>
+							<tr>
+								<td>
 									Contact per e-mail of telefoon: naam, contactgegevens en de
 									inhoud van uw bericht
 								</td>
@@ -87,6 +101,18 @@
 									bewaarplicht)
 								</td>
 							</tr>
+							<tr>
+								<td>
+									Feedback van testers op onze proefversie (niet op loanlink.nl):
+									de getypte of ingesproken tekst, uw naam, en welke pagina,
+									welk onderdeel en welke schermgrootte u bekeek. Bij inspreken
+									gaat het geluid alleen tijdens het inspreken naar Speechmatics
+									(EU) om er tekst van te maken; wij bewaren geen geluid
+								</td>
+								<td>De website verbeteren voordat een versie live gaat</td>
+								<td>Gerechtvaardigd belang</td>
+								<td>Tot de feedback is verwerkt, maximaal 1 jaar</td>
+							</tr>
 						</tbody>
 					</table>
 				</section>
@@ -99,7 +125,10 @@
 						EU), Cloudflare (beveiliging en snelheid van de website; verwerkt
 						daarvoor technisch uw IP-adres; met Cloudflare Web Analytics meten
 						we ook hoe snel pagina's laden en hoe vaak ze bezocht worden,
-						zonder cookies) en onze hosting- en
+						zonder cookies), GitHub (bewaart feedback van testers op de
+						proefversie als melding voor ons ontwikkelteam), Speechmatics (zet
+						ingesproken feedback op de proefversie om in tekst, servers in de
+						EU) en onze hosting- en
 						e-mailleveranciers. Met hen hebben we verwerkersafspraken. Verwerkt
 						een leverancier gegevens buiten de Europese Economische Ruimte, dan
 						zorgen we voor passende waarborgen, zoals de modelcontractbepalingen
@@ -128,25 +157,39 @@
 						Verenigde Staten; Meta valt daarvoor onder het EU-VS Data Privacy
 						Framework.
 					</p>
+					<p>
+						Geeft u toestemming, dan gebruiken we ook Google Analytics van
+						Google Ireland Ltd. Google verwerkt die gegevens namens ons, volgens
+						de verwerkersvoorwaarden van Google. We delen ze niet met andere
+						Google-diensten, gebruiken ze niet voor advertenties en zetten
+						Google-signalen uit. Google kan gegevens doorgeven naar de Verenigde
+						Staten; Google valt daarvoor onder het EU-VS Data Privacy Framework.
+					</p>
+					<p>
+						De rekenhulp op de homepage rekent alleen in uw browser. Wat u daar
+						invult, versturen of bewaren we niet.
+					</p>
 				</section>
 
 				<section id="cookies">
 					<h2>Cookies</h2>
 					<p>
 						Bij uw eerste bezoek vragen we in een banner of u cookies van
-						advertentiepartners toestaat. Kiest u "Alleen noodzakelijk", dan
+						Google Analytics en Meta toestaat. Kiest u "Alleen noodzakelijk", dan
 						werkt de website precies hetzelfde en plaatsen we alleen een cookie
 						die uw keuze onthoudt (<code>cc_cookie</code>, 6 maanden). Kiest u
 						"Accepteren", dan plaatsen we daarnaast de Meta-pixel met de cookie
 						<code>_fbp</code> en, als u via een advertentie binnenkomt,
-						<code>_fbc</code> (beide 90 dagen). Meta kan daarbij ook eigen
-						cookies op domeinen van Meta lezen; die vallen onder het beleid van
-						Meta. U kunt uw keuze altijd wijzigen via "Cookie-instellingen"
-						onderaan elke pagina; trekt u uw toestemming in, dan verwijderen we
-						de cookies van Meta op onze website en laadt de pixel niet meer.
+						<code>_fbc</code> (beide 90 dagen), en Google Analytics met de
+						cookies <code>_ga</code> en <code>_ga_…</code> (13 maanden). Meta
+						kan daarbij ook eigen cookies op domeinen van Meta lezen; die vallen
+						onder het beleid van Meta. U kunt uw keuze altijd wijzigen via
+						"Cookie-instellingen" onderaan elke pagina; trekt u uw toestemming
+						in, dan verwijderen we de cookies van Meta en Google op onze website
+						en laden de pixel en Google Analytics niet meer.
 					</p>
 					<p>
-						Onze bezoekstatistieken werken zonder cookies en zonder opslag in uw
+						Zonder uw toestemming werken onze bezoekstatistieken zonder cookies en zonder opslag in uw
 						browser: we herkennen u niet bij een volgend bezoek, en we sturen
 						geen cookies of IP-adres door naar onze analysedienst. Daarvoor
 						vragen we daarom geen toestemming.
@@ -205,7 +248,7 @@
 </template>
 
 <script setup lang="ts">
-const lastUpdated = "15 oktober 2026";
+const lastUpdated = "11 december 2026";
 
 useSeoMeta({
 	title: "Privacyverklaring",
