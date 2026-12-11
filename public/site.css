@@ -144,3 +144,4 @@ body{font-size:16px;word-spacing:normal;letter-spacing:normal}.brand-logo{width:
 .ws-leen{display:grid;gap:4px;margin-top:16px;padding:16px;border-radius:14px;background:#3e2164;color:#fff}.ws-leen span{font-size:14px;color:#f0dfff}.ws-leen strong{font-size:clamp(28px,4vw,40px);line-height:1.1}
 .ws-vergelijk{grid-template-columns:1fr 1fr;gap:16px}.ws-vergelijk>div{display:grid;gap:4px}.ws-vergelijk>div:first-child strong{opacity:.75}
 .ws-leen strong{white-space:nowrap}@media(max-width:760px){.ws-vergelijk{gap:10px}.ws-vergelijk strong{font-size:23px}}
+.portal-subhead{max-width:900px;margin:32px auto 12px}.portal-subhead h3{font-size:21px}

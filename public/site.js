@@ -95,17 +95,23 @@ headerMenu.addEventListener('keydown', event => {
 $$('[data-mode]').forEach(button => button.addEventListener('click', () => setMobileMenu(false)));
 
 $$('[data-portal]').forEach(button=>button.addEventListener('click',()=>{
-  $$('[data-portal]').forEach(other=>{
+  button.closest('.portal-shell').querySelectorAll('[data-portal]').forEach(other=>{
     const active=other===button;
     other.setAttribute('aria-pressed',String(active));
     document.getElementById(other.getAttribute('aria-controls')).hidden=!active;
   });
 }));
 $('#portal-upload').addEventListener('click',()=>{
-  $('#portal-doc-copy').textContent='Gedeeld met je adviseur (voorbeeld)';
-  $('#portal-status').textContent='Je adviseur ziet je voorbereiding in het gesprek. In dit voorbeeld is niets verstuurd.';
-  $('#portal-upload').textContent='Gedeeld';
+  $('#portal-doc-copy').textContent='Ontvangen in het voorbeeld';
+  $('#portal-status').textContent='Voorbeeldupload verwerkt. Er is niets verstuurd.';
+  $('#portal-upload').textContent='Ontvangen';
   $('#portal-upload').disabled=true;
+});
+$('#ws-deel').addEventListener('click',()=>{
+  $('#ws-deel-copy').textContent='Gedeeld met je adviseur (voorbeeld)';
+  $('#ws-deel-status').textContent='Je adviseur ziet je voorbereiding in het gesprek. In dit voorbeeld is niets verstuurd.';
+  $('#ws-deel').textContent='Gedeeld';
+  $('#ws-deel').disabled=true;
 });
 
 })();
