@@ -2,6 +2,7 @@
 // Overgenomen uit de cockpit (mono apps/cockpit/src/lib/spraak.ts, SPEC-271). De audio gaat live
 // naar Speechmatics en wordt nergens bewaard. De client laadt pas bij de eerste klik op Inspreken.
 import type { RecognitionResult } from "@speechmatics/real-time-client";
+import { SPRAAK_WOORDEN } from "./spraakWoorden";
 
 export type Spraakopname = { stop: () => Promise<void> };
 
@@ -46,7 +47,8 @@ export async function startSpraak(
 	const { RealtimeClient } = await import("@speechmatics/real-time-client");
 	if (signal?.aborted) throw afbreekFout();
 	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-	const client = new RealtimeClient();
+	// Met een woordenlijst kan het starten tot 15 s duren (Speechmatics); standaard wacht de client 10 s.
+	const client = new RealtimeClient({ connectionTimeout: 20_000 });
 	const stopMicrofoon = () => {
 		for (const spoor of stream.getTracks()) spoor.stop();
 	};
@@ -81,6 +83,7 @@ export async function startSpraak(
 				language: "nl",
 				enable_partials: true,
 				max_delay_mode: "flexible",
+				additional_vocab: SPRAAK_WOORDEN,
 			},
 		});
 		if (signal?.aborted) throw afbreekFout();
