@@ -50,7 +50,7 @@ body{font-size:16px;word-spacing:normal;letter-spacing:normal}.brand-logo{width:
 /* Demo voor 3 december */
 :is(#advisor-view,#consumer-view) > .film-hero {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(2rem,4vw,4rem);align-items:center;min-height:calc(100svh - 140px);padding-block:clamp(1.5rem,5vh,4rem);box-sizing:border-box}
 :is(#advisor-view,#consumer-view) > .film-hero::after {content:"";display:block;aspect-ratio:16/10;border-radius:var(--radius);background:var(--lavender) center/cover no-repeat;box-shadow:0 20px 50px #24133814}
-#advisor-view > .film-hero::after {aspect-ratio:16/9;background-image:url(assets/loanlink-adviseur-v11-poster.jpg)}
+#advisor-view > .film-hero::after {aspect-ratio:16/9;background-image:url(assets/loanlink-adviseur-v12-poster.jpg)}
 #consumer-view > .film-hero::after {content:none;display:none}
 .mobile-menu {display:none}
 @media (max-width:820px) {
