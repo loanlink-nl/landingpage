@@ -55,7 +55,7 @@ $$('[data-life-question]').forEach(button=>button.onclick=()=>{const key=button.
 
 // Playback starts only from an explicit click; native controls remain available.
 const heroVideoCache=new Map();
-const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v11.mp4','consumer-video':'assets/woonstart-consument-v16.mp4'};
+const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v12.mp4','consumer-video':'assets/woonstart-consument-v16.mp4'};
 const heroOriginalSources=new Map(Object.keys(heroMediaPaths).map(id=>[id,new URL(heroMediaPaths[id],location.href).href]));
 const heroMediaMaxBytes=8*1024*1024;
 function currentPlayIntent(video,epoch){return videoPlayEpoch===epoch&&!video.closest('main').hidden}
