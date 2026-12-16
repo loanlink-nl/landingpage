@@ -166,9 +166,9 @@ export default defineNuxtPlugin(() => {
 			translations: {
 				nl: {
 					consentModal: {
-						title: "Helpt u ons de website en onze campagnes te verbeteren?",
+						title: "Help je ons de website en onze campagnes te verbeteren?",
 						description:
-							'Met uw toestemming gebruiken we hiervoor cookies van Google Analytics en Meta. <a href="/privacy#cookies">Privacyverklaring</a>',
+							'Met je toestemming gebruiken we hiervoor cookies van Google Analytics en Meta. <a href="/privacy#cookies">Privacyverklaring</a>',
 						acceptAllBtn: "Accepteren",
 						acceptNecessaryBtn: "Alleen noodzakelijk",
 					},

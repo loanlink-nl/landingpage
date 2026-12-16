@@ -17,7 +17,7 @@ const html = Object.entries(company).reduce(
 );
 
 useHead({
-	title: "LoanLink — van klantvraag tot gevolgde aanvraag",
+	title: "LoanLink — van klantvraag tot ingediende aanvraag",
 	titleTemplate: "%s",
 	htmlAttrs: { lang: "nl" },
 	link: [{ rel: "stylesheet", href: "/site.css" }],
@@ -25,12 +25,12 @@ useHead({
 
 useSeoMeta({
 	description:
-		"LoanLink verbindt brongegevens, documenten, advies, klantcommunicatie en HDN-aanvragen. Woonstart helpt consumenten hun adviesgesprek voorbereiden.",
+		"LoanLink verbindt klantgegevens, documenten, advies, klantcommunicatie en HDN-aanvragen. Woonstart helpt consumenten hun adviesgesprek voorbereiden.",
 });
 
 defineOgImageComponent("Main", {
 	logo: "/loanlink-white.svg",
-	title: "Van klantvraag tot gevolgde aanvraag",
+	title: "Van klantvraag tot ingediende aanvraag",
 });
 
 function laadScript(src: string): Promise<void> {
