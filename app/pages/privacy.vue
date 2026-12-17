@@ -83,8 +83,10 @@
 							</tr>
 							<tr>
 								<td>
-									Contact per e-mail of telefoon: naam, contactgegevens en de
-									inhoud van uw bericht
+									Contact per e-mail, telefoon of het contactformulier op de
+									website: naam, contactgegevens en de inhoud van uw bericht. Een
+									bericht via het formulier sturen we als e-mail naar ons eigen
+									adres (via Postmark); de website bewaart het zelf niet
 								</td>
 								<td>Uw vraag beantwoorden, een demo plannen</td>
 								<td>Gerechtvaardigd belang</td>
@@ -128,8 +130,8 @@
 						zonder cookies), GitHub (bewaart feedback van testers op de
 						proefversie als melding voor ons ontwikkelteam), Speechmatics (zet
 						ingesproken feedback op de proefversie om in tekst, servers in de
-						EU) en onze hosting- en
-						e-mailleveranciers. Met hen hebben we verwerkersafspraken. Verwerkt
+						EU), Postmark (bezorgt berichten uit het contactformulier als
+						e-mail bij ons) en onze hosting- en e-mailleveranciers. Met hen hebben we verwerkersafspraken. Verwerkt
 						een leverancier gegevens buiten de Europese Economische Ruimte, dan
 						zorgen we voor passende waarborgen, zoals de modelcontractbepalingen
 						van de Europese Commissie.
@@ -248,7 +250,7 @@
 </template>
 
 <script setup lang="ts">
-const lastUpdated = "11 december 2026";
+const lastUpdated = "17 december 2026";
 
 useSeoMeta({
 	title: "Privacyverklaring",

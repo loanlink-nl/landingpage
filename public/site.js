@@ -115,3 +115,6 @@ $('#ws-deel').addEventListener('click',()=>{
 });
 
 })();
+
+/* Contactformulier (besluit Gustaaf 17-12): alleen zichtbaar als de server mail kan versturen. */
+(function(){const forms=[...document.querySelectorAll('[data-contact-form]')];if(!forms.length)return;fetch('/api/contact',{headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)return;forms.forEach(f=>{f.hidden=false;f.addEventListener('submit',async e=>{e.preventDefault();const st=f.querySelector('.contact-form-status');const knop=f.querySelector('button[type=submit]');const v={naam:f.naam.value.trim(),email:f.email.value.trim(),vraag:f.vraag.value.trim(),website:f.website.value,weergave:f.dataset.contactForm};if(!v.naam||!v.vraag||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)){st.textContent='Vul je naam, een geldig e-mailadres en je vraag in.';return}knop.disabled=true;st.textContent='Bezig met versturen…';try{const a=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});if(!a.ok)throw new Error(String(a.status));f.reset();st.textContent='Dank je, je vraag is verstuurd. We mailen je zo snel mogelijk terug.'}catch{st.textContent='Versturen lukte niet. Mail of bel ons gerust.'}finally{knop.disabled=false}})})}).catch(()=>{})})();
