@@ -27,6 +27,8 @@ const PAD = /^\/[A-Za-z0-9/_.-]{0,199}$/;
 const SECTIE = /^[A-Za-z0-9_-]{0,60}$/;
 const VENSTER = /^\d{1,5}x\d{1,5}$/;
 const VERSIE = /^[0-9a-f]{0,40}$/;
+// Adviseurssite of Woonstart-weergave: beide op pad "/", dus apart meesturen.
+const WEERGAVE = /^(adviseur|woonstart)?$/;
 
 function tekst(waarde: unknown, verplicht: boolean, max = MAX_TEKENS): string {
 	if (waarde === undefined && !verplicht) return "";
@@ -66,6 +68,7 @@ export default defineEventHandler(async (event) => {
 	const sectie = veld(body.sectie ?? "", SECTIE);
 	const venster = veld(body.venster, VENSTER);
 	const versie = veld(body.versie ?? "", VERSIE);
+	const weergave = veld(body.weergave ?? "", WEERGAVE);
 
 	if (
 		[feedback, naam].some((t) =>
@@ -84,6 +87,7 @@ export default defineEventHandler(async (event) => {
 
 	const context = [
 		["Pagina", pad],
+		["Weergave", weergave || "onbekend"],
 		["Onderdeel", sectie || "(bovenaan)"],
 		["Venster", venster],
 		["Versie", versie ? versie.slice(0, 7) : "onbekend"],

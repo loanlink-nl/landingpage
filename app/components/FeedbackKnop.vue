@@ -5,7 +5,13 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { FEEDBACK_MAX_TEKENS, FEEDBACK_TEKST as T } from "~/utils/feedback";
 import { spraakMogelijk, startSpraak, type Spraakopname } from "~/utils/spraak";
 
-type Context = { pad: string; sectie: string; venster: string; versie: string };
+type Context = {
+	pad: string;
+	sectie: string;
+	venster: string;
+	versie: string;
+	weergave: string;
+};
 
 const route = useRoute();
 const { commitSha } = useRuntimeConfig().public;
@@ -80,6 +86,13 @@ function zichtbareSectie(): string {
 	return /^[A-Za-z0-9_-]{1,60}$/.test(id) ? id : "";
 }
 
+/** Welke weergave de tester ziet: de adviseurssite of de Woonstart-weergave (zelfde pad). */
+function zichtbareWeergave(): string {
+	const consument = document.getElementById("consumer-view");
+	if (consument && !consument.hidden) return "woonstart";
+	return document.getElementById("advisor-view") ? "adviseur" : "";
+}
+
 async function openDialoog() {
 	// Loopt er nog een verzending, dan dezelfde melding weer tonen (niet leegmaken):
 	// het antwoord hoort bij deze melding en mag geen nieuwe overschrijven.
@@ -92,6 +105,7 @@ async function openDialoog() {
 	context.value = {
 		pad: /^\/[A-Za-z0-9/_.-]{0,199}$/.test(route.path) ? route.path : "/",
 		sectie: zichtbareSectie(),
+		weergave: zichtbareWeergave(),
 		venster: `${window.innerWidth}x${window.innerHeight}`,
 		versie: /^[0-9a-f]{1,40}$/.test(String(commitSha)) ? String(commitSha) : "",
 	};
@@ -306,7 +320,9 @@ async function verstuur() {
 							<summary>{{ T.meegestuurd }}</summary>
 							<p>
 								Pagina {{ context.pad
-								}}<span v-if="context.sectie"
+								}}<span v-if="context.weergave"
+									>, weergave {{ context.weergave }}</span
+								><span v-if="context.sectie"
 									>, onderdeel {{ context.sectie }}</span
 								>, venster {{ context.venster }}.
 							</p>
