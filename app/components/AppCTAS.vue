@@ -20,5 +20,5 @@ defineProps<{
 }>();
 
 // const ctaGoogle = "Begin met Google";
-const ctaText = "Krijg 10 gesprekken gratis";
+const ctaText = "Open de app";
 </script>

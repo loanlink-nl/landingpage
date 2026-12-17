@@ -31,15 +31,23 @@ export default defineNuxtConfig({
 	css: ["~/assets/main.css"],
 	site: {
 		url: baseUrl,
-		name: "LoanLink Adviesintake",
+		name: "LoanLink",
 	},
 	runtimeConfig: {
 		public: {
 			// Zelfde env-variabele als voorheen (nuxt-posthog), zodat de deploy niet verandert.
 			posthogKey: process.env.POSTHOG_API_KEY ?? "",
 			// Meta-pixel; laadt pas na toestemming (app/plugins/cookieconsent.client.ts).
-			// Leeg = geen pixel. Op Railway: META_PIXEL_ID (of NUXT_PUBLIC_META_PIXEL_ID).
-			metaPixelId: process.env.META_PIXEL_ID ?? "",
+			// Standaard het pixel-ID van LoanLink (publiek, besluit Gustaaf 5-12-2026).
+			// Env META_PIXEL_ID (of NUXT_PUBLIC_META_PIXEL_ID) gaat voor; leeg = geen pixel.
+			metaPixelId: process.env.META_PIXEL_ID ?? "2442187996315582",
+			// Google Analytics 4 (meet-ID G-…); laadt ook pas na toestemming.
+			// Standaard het meet-ID van LoanLink (publiek, besluit Gustaaf 5-12-2026).
+			// Env GA_MEASUREMENT_ID (of NUXT_PUBLIC_GA_MEASUREMENT_ID) gaat voor; leeg = geen GA.
+			gaMeasurementId: process.env.GA_MEASUREMENT_ID ?? "G-DJ4DZCZP85",
+			// Feedbackknop voor testers, alleen op de proefversie (Railway staging: FEEDBACK_KNOP=1).
+			// Op loanlink.nl staat deze variabele niet: dan geen knop en geeft /api/feedback 404.
+			feedbackKnop: process.env.FEEDBACK_KNOP === "1",
 			// Railway zet deze bij elke build; de live-controle wacht tot deze gelijk is aan de gemergde commit.
 			commitSha:
 				process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.COMMIT_SHA ?? "",
