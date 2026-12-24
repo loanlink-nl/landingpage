@@ -55,7 +55,11 @@ $$('[data-life-question]').forEach(button=>button.onclick=()=>{const key=button.
 
 // Playback starts only from an explicit click; native controls remain available.
 const heroVideoCache=new Map();
-const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v13.mp4','consumer-video':'assets/woonstart-consument-v16.mp4'};
+// Vanaf 1 januari 2027 toont de Woonstart-film de voorbeeldbedragen volgens de leennormen 2027.
+const consumerFilm=new Date().getFullYear()>=2027?'assets/woonstart-consument-v17':'assets/woonstart-consument-v16';
+const consumerVideo=document.getElementById('consumer-video');
+if(consumerVideo&&!consumerVideo.getAttribute('src').endsWith(consumerFilm+'.mp4')){consumerVideo.poster=consumerFilm+'-poster.jpg';consumerVideo.src=consumerFilm+'.mp4';}
+const heroMediaPaths={'advisor-video':'assets/loanlink-adviseur-v13.mp4','consumer-video':consumerFilm+'.mp4'};
 const heroOriginalSources=new Map(Object.keys(heroMediaPaths).map(id=>[id,new URL(heroMediaPaths[id],location.href).href]));
 const heroMediaMaxBytes=8*1024*1024;
 function currentPlayIntent(video,epoch){return videoPlayEpoch===epoch&&!video.closest('main').hidden}
