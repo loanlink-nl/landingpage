@@ -28,9 +28,17 @@ useSeoMeta({
 		"LoanLink verbindt klantgegevens, documenten, advies, klantcommunicatie en HDN-aanvragen. Woonstart helpt consumenten hun adviesgesprek voorbereiden.",
 });
 
-defineOgImageComponent("Main", {
-	logo: "/loanlink-white.svg",
-	title: "Van klantvraag tot ingediende aanvraag",
+// Vast deelplaatje (1200×600) in public/. Zelf tekenen op de server gaf een 500 onder Bun:
+// ultrahtml (via satori-html) rekent op een RegExp.source die Bun anders teruggeeft.
+const deelplaatje = `${useSiteConfig().url}/deelplaatje.png`;
+useSeoMeta({
+	ogImage: deelplaatje,
+	ogImageWidth: 1200,
+	ogImageHeight: 600,
+	ogImageType: "image/png",
+	ogImageAlt: "LoanLink — Van klantvraag tot ingediende aanvraag",
+	twitterCard: "summary_large_image",
+	twitterImage: deelplaatje,
 });
 
 function laadScript(src: string): Promise<void> {
