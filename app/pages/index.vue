@@ -41,6 +41,17 @@ useSeoMeta({
 	twitterImage: deelplaatje,
 });
 
+type Rekenregels = {
+	calculateAffordability: (invoer: {
+		primaryIncome: number;
+		partnerIncome: number;
+		monthlyObligations: number;
+		interestRate: number;
+		isSingleBuyer: boolean;
+		energyLabel: null;
+	}) => { roughMaxLoan: number };
+};
+
 function laadScript(src: string): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const script = document.createElement("script");
@@ -80,6 +91,7 @@ onMounted(async () => {
 		);
 	}
 	if (!actief) return;
+	vulVoorbeeldbedragen();
 	document
 		.querySelectorAll('script[data-site="loanlink"][src="/site.js"]')
 		.forEach((el) => el.remove());
@@ -88,6 +100,39 @@ onMounted(async () => {
 		if (actief) toonHerlaadMelding();
 	});
 });
+
+// De vaste voorbeelden bovenaan komen uit dezelfde rekenregels als het rekenvoorbeeld
+// eronder, zodat ze gelijk lopen en op 1 januari mee overgaan op de normen 2027.
+// Laden de rekenregels niet, dan blijft de tekst uit body.html staan (normen 2026).
+function vulVoorbeeldbedragen() {
+	const regels = (window as unknown as { WoonStartRules?: Rekenregels })
+		.WoonStartRules;
+	if (!regels) return;
+	const voorbeelden: Record<string, [number, number]> = {
+		alleen: [40000, 0],
+		samen: [40000, 30000],
+		"minder-werken": [40000, 24000],
+	};
+	document.querySelectorAll<HTMLElement>("[data-leenbedrag]").forEach((el) => {
+		const inkomens = voorbeelden[el.dataset.leenbedrag ?? ""];
+		if (!inkomens) return;
+		const [primaryIncome, partnerIncome] = inkomens;
+		const { roughMaxLoan } = regels.calculateAffordability({
+			primaryIncome,
+			partnerIncome,
+			monthlyObligations: 0,
+			interestRate: 3.91,
+			isSingleBuyer: partnerIncome === 0,
+			energyLabel: null,
+		});
+		el.textContent = roughMaxLoan.toLocaleString("nl-NL");
+	});
+	// Zelfde datumgrens als in woonstart-rules.js.
+	const normjaar = new Date().getFullYear() >= 2027 ? "2027" : "2026";
+	document.querySelectorAll("[data-normjaar]").forEach((el) => {
+		el.textContent = normjaar;
+	});
+}
 
 // Zonder site.js werken de knoppen van de demo niet: zeg dat en bied herladen aan.
 function toonHerlaadMelding() {
