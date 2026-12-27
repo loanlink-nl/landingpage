@@ -112,6 +112,16 @@ export const SPRAAK_WOORDEN: SpraakWoord[] = [
 	{ content: "Datakeeper", sounds_like: ["data keeper"] },
 	{ content: "Ockto", sounds_like: ["okto", "octo"] },
 
+	// Ja/nee-vragen van de aanvraag
+	{ content: "proeftijd" },
+	{ content: "DGA", sounds_like: ["dee gee a", "de ge a"] },
+	{ content: "familiebedrijf" },
+	{ content: "loonbeslag" },
+	{ content: "appartementsrecht" },
+	{ content: "koopakte" },
+	{ content: "verkoopakte" },
+	{ content: "beheerrelatie" },
+
 	// Advies en verzekeringen
 	{ content: "overlijdensrisicoverzekering" },
 	{ content: "arbeidsongeschiktheid" },
